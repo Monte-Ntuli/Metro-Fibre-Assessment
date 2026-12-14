@@ -6,7 +6,7 @@ A small meal-planning system that decides what to cook from a limited set of ing
 - They can also build a plan by hand and check straight away whether the ingredients stretch to it.
 - Every optimisation algorithm is written by hand, with no solver or optimisation libraries.
 
-> **Work in progress.** The domain model, data loading and feasibility check are built; there are no solvers, endpoints or screens yet. Anything marked *(planned)* below does not exist yet.
+> **Work in progress.** The domain model, data loading, feasibility check and exhaustive solver are built; there are no endpoints or screens yet. Anything marked *(planned)* below does not exist yet.
 
 ## The problem
 
@@ -56,16 +56,20 @@ The maximum is **12 people**. There are 260 feasible combinations, and five of t
 
 Because the best answer is not unique, the application will return every optimal plan and use a tie-break rule to recommend one *(planned)*: fewest leftovers, most variety or fewest dishes.
 
-## Solvers *(planned)*
+## Solvers
 
 | Solver | Approach | Exact |
 |---|---|---|
-| Exhaustive | Tries every combination. The baseline the others are tested against | Yes |
-| Branch and bound | Depth-first search that prunes branches that cannot beat the best plan so far | Yes |
-| Dynamic programming | Memoised search over the remaining stock | Yes |
-| Greedy | Repeatedly cooks the best remaining dish by a simple rule | No |
+| Exhaustive | Tries every combination the stock allows. The baseline the others are tested against | Yes |
+| Branch and bound *(planned)* | Depth-first search that prunes branches that cannot beat the best plan so far | Yes |
+| Dynamic programming *(planned)* | Memoised search over the remaining stock | Yes |
+| Greedy *(planned)* | Repeatedly cooks the best remaining dish by a simple rule | No |
 
-Complexity and measured speed will be added with the benchmarks.
+Every solver implements `IMealPlanSolver`, and every plan it returns is checked by `PlanEvaluator`.
+
+**Exhaustive.** Each recipe can be made at most `uᵢ` times, set by its scarcest ingredient, so there are up to `∏(uᵢ + 1)` combinations: `O(m · ∏(uᵢ + 1))` time for `m` ingredients. It returns every optimal plan. The product grows exponentially with the number of recipes (with a limit of 4 each, 6 recipes give about 15,600 combinations and 20 give about 95 trillion), so it is only practical for small problems.
+
+Measured speed will be added with the benchmarks.
 
 ## Solution structure
 
@@ -131,7 +135,7 @@ Backend:
 dotnet test
 ```
 
-The unit tests cover the domain model, data loading and feasibility check. The property and integration test projects are still empty, so they report that no tests are available.
+The unit tests cover the domain model, data loading, feasibility check and solvers. The property and integration test projects are still empty, so they report that no tests are available.
 
 Frontend:
 
