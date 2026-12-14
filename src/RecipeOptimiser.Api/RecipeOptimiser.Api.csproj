@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\RecipeOptimiser.Domain\RecipeOptimiser.Domain.csproj" />
+    <ProjectReference Include="..\RecipeOptimiser.Solvers\RecipeOptimiser.Solvers.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+  </PropertyGroup>
+
+</Project>

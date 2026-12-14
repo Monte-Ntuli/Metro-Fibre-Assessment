@@ -1,0 +1,12 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\RecipeOptimiser.Domain\RecipeOptimiser.Domain.csproj" />
+    <ProjectReference Include="..\..\src\RecipeOptimiser.Solvers\RecipeOptimiser.Solvers.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+</Project>
