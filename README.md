@@ -6,7 +6,7 @@ A small meal-planning system that decides what to cook from a limited set of ing
 - They can also build a plan by hand and check straight away whether the ingredients stretch to it.
 - Every optimisation algorithm is written by hand, with no solver or optimisation libraries.
 
-> **Work in progress.** The domain model, data loading, feasibility check, exhaustive solver and branch-and-bound solver are built; there are no endpoints or screens yet. Anything marked *(planned)* below does not exist yet.
+> **Work in progress.** The domain model, data loading, feasibility check, exhaustive, branch-and-bound and dynamic programming solvers are built; there are no endpoints or screens yet. Anything marked *(planned)* below does not exist yet.
 
 ## The problem
 
@@ -62,7 +62,7 @@ Because the best answer is not unique, the application will return every optimal
 |---|---|---|
 | Exhaustive | Tries every combination the stock allows. The baseline the others are tested against | Yes |
 | Branch and bound | Depth-first search that prunes branches that cannot beat the best plan so far | Yes |
-| Dynamic programming *(planned)* | Memoised search over the remaining stock | Yes |
+| Dynamic programming | Memoised search over the remaining stock | Yes |
 | Greedy *(planned)* | Repeatedly cooks the best remaining dish by a simple rule | No |
 
 Every solver implements `IMealPlanSolver`, and every plan it returns is checked by `PlanEvaluator`.
@@ -73,12 +73,15 @@ Every solver implements `IMealPlanSolver`, and every plan it returns is checked 
 
 The estimate takes one ingredient at a time. Recipes that use it share what is left, so they feed at most that amount times their best people-per-unit ratio. Recipes that do not use it are each counted at their own maximum. Neither part can be beaten, so the sum never underestimates, and the smallest sum over all ingredients is used. The worst case is still exponential.
 
-Search nodes visited on the reference data, both solvers finding the same five plans:
+**Dynamic programming.** Answers "what is the most the remaining recipes can feed from this stock?" once per situation and remembers it, then follows those answers to list every optimal plan. A state is the next recipe to decide and the stock left, so there are at most `n × ∏(bⱼ + 1)` of them. That grows with the quantities, and exponentially with the number of ingredients: the reference stock allows about 175,000 stock vectors, while 20 ingredients with 10 units each allow about 7 × 10²⁰. The solver stops with a clear error after remembering 2,000,000 states.
 
-| Solver | Nodes |
+Search steps on the reference data, all three solvers finding the same five plans. A step means something slightly different in each (for dynamic programming it includes reading back the plans), so compare them loosely:
+
+| Solver | Steps |
 |---|---:|
 | Exhaustive | 569 |
 | Branch and bound | 52 |
+| Dynamic programming | 376 |
 
 Measured speed will be added with the benchmarks.
 
