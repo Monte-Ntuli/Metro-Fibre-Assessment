@@ -6,7 +6,7 @@ A small meal-planning system that decides what to cook from a limited set of ing
 - They can also build a plan by hand and check straight away whether the ingredients stretch to it.
 - Every optimisation algorithm is written by hand, with no solver or optimisation libraries.
 
-> **Work in progress.** The domain model, data loading, feasibility check and exhaustive solver are built; there are no endpoints or screens yet. Anything marked *(planned)* below does not exist yet.
+> **Work in progress.** The domain model, data loading, feasibility check, exhaustive solver and branch-and-bound solver are built; there are no endpoints or screens yet. Anything marked *(planned)* below does not exist yet.
 
 ## The problem
 
@@ -61,13 +61,24 @@ Because the best answer is not unique, the application will return every optimal
 | Solver | Approach | Exact |
 |---|---|---|
 | Exhaustive | Tries every combination the stock allows. The baseline the others are tested against | Yes |
-| Branch and bound *(planned)* | Depth-first search that prunes branches that cannot beat the best plan so far | Yes |
+| Branch and bound | Depth-first search that prunes branches that cannot beat the best plan so far | Yes |
 | Dynamic programming *(planned)* | Memoised search over the remaining stock | Yes |
 | Greedy *(planned)* | Repeatedly cooks the best remaining dish by a simple rule | No |
 
 Every solver implements `IMealPlanSolver`, and every plan it returns is checked by `PlanEvaluator`.
 
 **Exhaustive.** Each recipe can be made at most `uᵢ` times, set by its scarcest ingredient, so there are up to `∏(uᵢ + 1)` combinations: `O(m · ∏(uᵢ + 1))` time for `m` ingredients. It returns every optimal plan. The product grows exponentially with the number of recipes (with a limit of 4 each, 6 recipes give about 15,600 combinations and 20 give about 95 trillion), so it is only practical for small problems.
+
+**Branch and bound.** A depth-first search that decides the biggest dishes first, largest count first, and skips a branch when even an optimistic estimate cannot reach the best total found. It also returns every optimal plan, so only branches that cannot tie are skipped.
+
+The estimate takes one ingredient at a time. Recipes that use it share what is left, so they feed at most that amount times their best people-per-unit ratio. Recipes that do not use it are each counted at their own maximum. Neither part can be beaten, so the sum never underestimates, and the smallest sum over all ingredients is used. The worst case is still exponential.
+
+Search nodes visited on the reference data, both solvers finding the same five plans:
+
+| Solver | Nodes |
+|---|---:|
+| Exhaustive | 569 |
+| Branch and bound | 52 |
 
 Measured speed will be added with the benchmarks.
 

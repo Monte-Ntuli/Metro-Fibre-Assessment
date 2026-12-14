@@ -51,4 +51,44 @@ public class ExactSolverTests
     public void Stops_when_cancelled(string solver) =>
         Assert.ThrowsAny<OperationCanceledException>(
             () => All[solver].Solve(SeedData.Load(), new CancellationToken(canceled: true)));
+
+    [Theory]
+    [MemberData(nameof(Solvers))]
+    public void Agrees_with_the_exhaustive_solver_on_random_problems(string solver)
+    {
+        // A fixed seed, so that a failure can be reproduced.
+        var random = new Random(20261214);
+        var baseline = new ExhaustiveSolver();
+
+        for (var run = 0; run < 500; run++)
+        {
+            var problem = RandomProblem(random);
+            var expected = baseline.Solve(problem);
+
+            var actual = All[solver].Solve(problem);
+
+            Assert.True(expected.PeopleFed == actual.PeopleFed, $"Run {run}: wrong maximum.");
+            Assert.True(
+                expected.Plans.Length == actual.Plans.Length && expected.Plans.ToHashSet().SetEquals(actual.Plans),
+                $"Run {run}: different optimal plans.");
+        }
+    }
+
+    private static MealProblem RandomProblem(Random random)
+    {
+        Ingredient[] ingredients = [.. Enumerable.Range(0, random.Next(1, 5)).Select(i => new Ingredient($"I{i}"))];
+
+        var recipes = Enumerable.Range(0, random.Next(1, 6)).Select(r => new Recipe(
+            $"R{r}",
+            random.Next(1, 7),
+            ingredients
+                .OrderBy(_ => random.Next())
+                .Take(random.Next(1, ingredients.Length + 1))
+                .Select(i => new IngredientQuantity(i, random.Next(1, 4)))
+                .ToArray()))
+            .ToArray();
+
+        // Zero stock included, so that some ingredients rule recipes out.
+        return new MealProblem(recipes, new Pantry(ingredients.Select(i => new IngredientQuantity(i, random.Next(0, 9)))));
+    }
 }
