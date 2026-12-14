@@ -6,7 +6,7 @@ A small meal-planning system that decides what to cook from a limited set of ing
 - They can also build a plan by hand and check straight away whether the ingredients stretch to it.
 - Every optimisation algorithm is written by hand, with no solver or optimisation libraries.
 
-> **Work in progress.** The domain model, data loading, feasibility check, exact solvers and greedy heuristics are built; there are no endpoints or screens yet. Anything marked *(planned)* below does not exist yet.
+> **Work in progress.** The domain model, data loading, feasibility check, solvers, tie-break rules and plain-language explanations are built; there are no endpoints or screens yet. Anything marked *(planned)* below does not exist yet.
 
 ## The problem
 
@@ -54,7 +54,21 @@ The maximum is **12 people**. There are 260 feasible combinations, and five of t
 | 1 | 2 | 0 | 1 | 1 | 1 | 12 |
 | 2 | 0 | 2 | 0 | 0 | 2 | 12 |
 
-Because the best answer is not unique, the application will return every optimal plan and use a tie-break rule to recommend one *(planned)*: fewest leftovers, most variety or fewest dishes.
+Because the best answer is not unique, every optimal plan is kept and a tie-break rule recommends one:
+
+| Rule | Prefers | Picks on the reference data (burger, pie, sandwich, pasta, salad, pizza) |
+|---|---|---|
+| `fewest-leftovers` | The fewest ingredient units left, each counting the same | 1, 2, 0, 1, 1, 1 |
+| `most-variety` | The most different recipes | 1, 1, 1, 1, 1, 1 |
+| `fewest-dishes` | The fewest dishes to cook | 0, 0, 2, 1, 0, 2 |
+
+Rules can be chained, each deciding only what the earlier ones leave level. Plans still level keep the order the solver lists them in, so all exact solvers recommend the same plan.
+
+## Explaining a plan
+
+The explanation says what to cook, how many people each dish feeds, what is left over and what limited the result. Because dishes are whole, "used up" alone does not show what matters, so each ingredient can also be given one extra unit and the problem solved again. The **binding constraint** is the ingredients whose extra unit feeds more people; if none does, it is the ingredients that are used up.
+
+On the reference data one more cucumber, olive, cheese or dough would each feed one more person. That includes cucumber even though the `fewest-leftovers` plan leaves one over, because the best plan with three cucumbers is a different one.
 
 ## Solvers
 
