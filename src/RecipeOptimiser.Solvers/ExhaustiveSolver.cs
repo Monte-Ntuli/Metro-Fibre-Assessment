@@ -39,27 +39,15 @@ public sealed class ExhaustiveSolver : IMealPlanSolver
     {
         private readonly MealProblem _problem;
         private readonly CancellationToken _cancellationToken;
-        private readonly int[] _remaining;
+        private readonly StockTracker _stock;
         private readonly int[] _counts;
-
-        // For each recipe: the pantry positions it uses, and how much of each.
-        private readonly (int Slot, int Quantity)[][] _needs;
 
         public Search(MealProblem problem, CancellationToken cancellationToken)
         {
             _problem = problem;
             _cancellationToken = cancellationToken;
-
-            var stock = problem.Pantry.Stock;
-            _remaining = [.. stock.Select(s => s.Quantity)];
+            _stock = new StockTracker(problem);
             _counts = new int[problem.Recipes.Length];
-
-            var slots = stock
-                .Select((s, slot) => (s.Ingredient, slot))
-                .ToDictionary(s => s.Ingredient, s => s.slot);
-
-            _needs = [.. problem.Recipes.Select(r =>
-                r.Ingredients.Select(i => (slots[i.Ingredient], i.Quantity)).ToArray())];
         }
 
         public long Best { get; private set; }
@@ -79,27 +67,15 @@ public sealed class ExhaustiveSolver : IMealPlanSolver
                 return;
             }
 
-            var max = int.MaxValue;
-            foreach (var (slot, quantity) in _needs[recipe])
-            {
-                max = Math.Min(max, _remaining[slot] / quantity);
-            }
+            var max = _stock.MaxCount(recipe);
 
             // long, so the loop ends even when max is int.MaxValue.
             for (long count = 0; count <= max; count++)
             {
                 _counts[recipe] = (int)count;
-                Take(recipe, (int)count);
+                _stock.Take(recipe, (int)count);
                 Visit(recipe + 1, checked(peopleFed + count * _problem.Recipes[recipe].Feeds));
-                Take(recipe, -(int)count);
-            }
-        }
-
-        private void Take(int recipe, int count)
-        {
-            foreach (var (slot, quantity) in _needs[recipe])
-            {
-                _remaining[slot] -= quantity * count;
+                _stock.Take(recipe, -(int)count);
             }
         }
 
