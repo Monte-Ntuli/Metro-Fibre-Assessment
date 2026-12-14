@@ -1,0 +1,155 @@
+# Recipe Optimiser
+
+A small meal-planning system that decides what to cook from a limited set of ingredients: an ASP.NET Core API and an Angular client that talks to it over HTTP.
+
+- People edit the pantry, choose a solver and a tie-break rule, and see which dishes feed the most people.
+- They can also build a plan by hand and check straight away whether the ingredients stretch to it.
+- Every optimisation algorithm is written by hand, with no solver or optimisation libraries.
+
+> **Work in progress.** The solution, both projects and CI are set up, but no features are implemented yet. Anything marked *(planned)* below does not exist yet.
+
+## The problem
+
+| Recipe | Feeds | Dough | Meat | Lettuce | Tomato | Cheese | Cucumber | Olives |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Burger | 1 | 1 | 1 | 1 | 1 | 1 | – | – |
+| Pie | 1 | 2 | 2 | – | – | – | – | – |
+| Sandwich | 1 | 1 | – | – | – | – | 1 | – |
+| Pasta | 2 | 2 | 1 | – | 1 | 2 | – | – |
+| Salad | 3 | – | – | 2 | 2 | 2 | 1 | 1 |
+| Pizza | 4 | 3 | – | – | 2 | 3 | – | 1 |
+| **Available** | | **10** | **6** | **3** | **6** | **8** | **2** | **2** |
+
+Choose how many of each recipe to make, in whole numbers, so that no ingredient is overused and as many people as possible are fed. This is a multi-dimensional bounded knapsack, a type of integer linear program:
+
+    maximise    Σ fᵢ xᵢ
+    subject to  Σ aᵢⱼ xᵢ ≤ bⱼ   for every ingredient j
+                xᵢ ≥ 0, xᵢ an integer
+
+where `xᵢ` is the number of recipe *i* made, `fᵢ` the people it feeds, `aᵢⱼ` the amount of ingredient *j* it uses and `bⱼ` the amount of ingredient *j* available.
+
+## Reference answer
+
+The maximum is **12 people**. There are 260 feasible combinations, and five of them reach it:
+
+| Burger | Pie | Sandwich | Pasta | Salad | Pizza | People fed |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 0 | 2 | 1 | 0 | 2 | 12 |
+| 0 | 2 | 1 | 1 | 1 | 1 | 12 |
+| 1 | 1 | 1 | 1 | 1 | 1 | 12 |
+| 1 | 2 | 0 | 1 | 1 | 1 | 12 |
+| 2 | 0 | 2 | 0 | 0 | 2 | 12 |
+
+Because the best answer is not unique, the application will return every optimal plan and use a tie-break rule to recommend one *(planned)*: fewest leftovers, most variety or fewest dishes.
+
+## Solvers *(planned)*
+
+| Solver | Approach | Exact |
+|---|---|---|
+| Exhaustive | Tries every combination. The baseline the others are tested against | Yes |
+| Branch and bound | Depth-first search that prunes branches that cannot beat the best plan so far | Yes |
+| Dynamic programming | Memoised search over the remaining stock | Yes |
+| Greedy | Repeatedly cooks the best remaining dish by a simple rule | No |
+
+Complexity and measured speed will be added with the benchmarks.
+
+## Solution structure
+
+```
+RecipeOptimiser.slnx
+src/
+  RecipeOptimiser.Domain/             Recipes, pantry, meal plans, feasibility
+  RecipeOptimiser.Solvers/            The optimisation algorithms
+  RecipeOptimiser.Api/                ASP.NET Core Web API (.NET 10)
+  RecipeOptimiser.Cli/                Command-line tool
+tests/
+  RecipeOptimiser.UnitTests/          xUnit unit tests
+  RecipeOptimiser.PropertyTests/      Property-based tests
+  RecipeOptimiser.IntegrationTests/   API tests
+benchmarks/
+  RecipeOptimiser.Benchmarks/         Solver benchmarks
+web/                                  Angular app (standalone components, router, Vitest)
+.github/workflows/ci.yml              Builds and tests both halves on every push and pull request
+```
+
+The domain depends on nothing else. The solvers depend on the domain, and the API and CLI are two interfaces over the same core.
+
+## Prerequisites
+
+- [.NET 10 SDK](https://dotnet.microsoft.com/download) (10.0.401 or newer)
+- [Node.js](https://nodejs.org) 22.22.3+, 24.15+ or 26+, with npm
+
+No database is needed.
+
+## Run the backend
+
+```bash
+dotnet run --project src/RecipeOptimiser.Api --launch-profile http
+```
+
+- API: <http://localhost:5183> (currently only returns a placeholder greeting)
+- Swagger UI *(planned)*
+
+## Run the command-line tool
+
+```bash
+dotnet run --project src/RecipeOptimiser.Cli
+```
+
+It currently only prints a placeholder greeting.
+
+## Run the frontend
+
+```bash
+cd web
+npm ci
+npm start
+```
+
+Open <http://localhost:4200>. The app does not call the API yet.
+
+## Run the tests
+
+Backend:
+
+```bash
+dotnet test
+```
+
+The .NET test projects are empty for now, so this reports that no tests are available.
+
+Frontend:
+
+```bash
+cd web
+npm test -- --watch=false
+```
+
+## API overview *(planned)*
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/v1/recipes` | List the seeded recipes |
+| `GET /api/v1/pantry` | The default pantry stock |
+| `GET /api/v1/solvers` | The available solvers and tie-break rules |
+| `POST /api/v1/meal-plans/optimise` | Best plan, all optimal plans, leftovers, binding constraint and solve time |
+| `POST /api/v1/meal-plans/check` | Whether a hand-built plan is feasible and how many it feeds |
+
+Errors will be returned as RFC 9457 `ProblemDetails` with field-level validation messages.
+
+## Assumptions
+
+- **Whole recipes.** A recipe can be made any whole number of times, including zero.
+- **No substitutes.** Ingredients can't be substituted or split.
+- **One portion each.** A recipe that "feeds 4" serves exactly four people.
+- **Seeded recipes.** Recipes come from a data file; only the pantry needs to be editable in the app.
+- **No accounts.** Authentication is not required.
+
+## Trade-offs and limitations
+
+- **Hand-written algorithms.** They show the working, but will not match a commercial solver on large problems.
+- **Exponential worst case.** Finding the exact optimum gets much slower as recipes and stock grow. The benchmarks will show where each solver stops being practical.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` builds and tests the .NET solution and the Angular app on every push and pull request.
