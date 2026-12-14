@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/RecipeOptimiser.Benchmarks/RecipeOptimiser.Benchmarks.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/RecipeOptimiser.Api/RecipeOptimiser.Api.csproj" />
+    <Project Path="src/RecipeOptimiser.Cli/RecipeOptimiser.Cli.csproj" />
+    <Project Path="src/RecipeOptimiser.Domain/RecipeOptimiser.Domain.csproj" />
+    <Project Path="src/RecipeOptimiser.Solvers/RecipeOptimiser.Solvers.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RecipeOptimiser.IntegrationTests/RecipeOptimiser.IntegrationTests.csproj" />
+    <Project Path="tests/RecipeOptimiser.PropertyTests/RecipeOptimiser.PropertyTests.csproj" />
+    <Project Path="tests/RecipeOptimiser.UnitTests/RecipeOptimiser.UnitTests.csproj" />
+  </Folder>
+</Solution>
