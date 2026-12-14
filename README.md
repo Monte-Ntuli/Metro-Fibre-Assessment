@@ -6,7 +6,7 @@ A small meal-planning system that decides what to cook from a limited set of ing
 - They can also build a plan by hand and check straight away whether the ingredients stretch to it.
 - Every optimisation algorithm is written by hand, with no solver or optimisation libraries.
 
-> **Work in progress.** The domain model, data loading, feasibility check, exhaustive, branch-and-bound and dynamic programming solvers are built; there are no endpoints or screens yet. Anything marked *(planned)* below does not exist yet.
+> **Work in progress.** The domain model, data loading, feasibility check, exact solvers and greedy heuristics are built; there are no endpoints or screens yet. Anything marked *(planned)* below does not exist yet.
 
 ## The problem
 
@@ -63,7 +63,7 @@ Because the best answer is not unique, the application will return every optimal
 | Exhaustive | Tries every combination the stock allows. The baseline the others are tested against | Yes |
 | Branch and bound | Depth-first search that prunes branches that cannot beat the best plan so far | Yes |
 | Dynamic programming | Memoised search over the remaining stock | Yes |
-| Greedy *(planned)* | Repeatedly cooks the best remaining dish by a simple rule | No |
+| Greedy | Repeatedly cooks the best remaining dish by a simple rule | No |
 
 Every solver implements `IMealPlanSolver`, and every plan it returns is checked by `PlanEvaluator`.
 
@@ -75,7 +75,16 @@ The estimate takes one ingredient at a time. Recipes that use it share what is l
 
 **Dynamic programming.** Answers "what is the most the remaining recipes can feed from this stock?" once per situation and remembers it, then follows those answers to list every optimal plan. A state is the next recipe to decide and the stock left, so there are at most `n × ∏(bⱼ + 1)` of them. That grows with the quantities, and exponentially with the number of ingredients: the reference stock allows about 175,000 stock vectors, while 20 ingredients with 10 units each allow about 7 × 10²⁰. The solver stops with a clear error after remembering 2,000,000 states.
 
-Search steps on the reference data, all three solvers finding the same five plans. A step means something slightly different in each (for dynamic programming it includes reading back the plans), so compare them loosely:
+**Greedy.** Cooks the best remaining dish until nothing more fits, and never goes back on a choice. It is very fast but returns one plan and can miss the maximum. Dishes that score the same are taken in the order the recipe file lists them.
+
+| Rule | People fed on the reference data | Plan |
+|---|---:|---|
+| Biggest dish first (`greedy-biggest-dish`) | 11 | 2 pizzas, 1 pasta, 1 pie |
+| Most people per unit of ingredient (`greedy-ratio`) | 12 | 2 pizzas, 1 pasta, 2 sandwiches |
+
+The ratio rule reaching 12 here is luck of the data. With 10 flour, a dish feeding 7 from 6 flour and another feeding 5 from 5, both rules cook the first and feed 7, while two of the second feed 10. A greedy answer gives no sign that it is short, so it cannot be trusted without an exact solver to check it.
+
+Search steps on the reference data, the three exact solvers finding the same five plans. A step means something slightly different in each (for dynamic programming it includes reading back the plans), so compare them loosely:
 
 | Solver | Steps |
 |---|---:|
