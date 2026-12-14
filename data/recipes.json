@@ -1,0 +1,10 @@
+{
+  "recipes": [
+    { "name": "Burger", "feeds": 1, "ingredients": { "Dough": 1, "Meat": 1, "Lettuce": 1, "Tomato": 1, "Cheese": 1 } },
+    { "name": "Pie", "feeds": 1, "ingredients": { "Dough": 2, "Meat": 2 } },
+    { "name": "Sandwich", "feeds": 1, "ingredients": { "Dough": 1, "Cucumber": 1 } },
+    { "name": "Pasta", "feeds": 2, "ingredients": { "Dough": 2, "Meat": 1, "Tomato": 1, "Cheese": 2 } },
+    { "name": "Salad", "feeds": 3, "ingredients": { "Lettuce": 2, "Tomato": 2, "Cheese": 2, "Cucumber": 1, "Olives": 1 } },
+    { "name": "Pizza", "feeds": 4, "ingredients": { "Dough": 3, "Tomato": 2, "Cheese": 3, "Olives": 1 } }
+  ]
+}

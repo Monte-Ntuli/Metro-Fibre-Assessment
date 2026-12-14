@@ -6,7 +6,7 @@ A small meal-planning system that decides what to cook from a limited set of ing
 - They can also build a plan by hand and check straight away whether the ingredients stretch to it.
 - Every optimisation algorithm is written by hand, with no solver or optimisation libraries.
 
-> **Work in progress.** The solution, both projects and CI are set up, but no features are implemented yet. Anything marked *(planned)* below does not exist yet.
+> **Work in progress.** The domain model, data loading and feasibility check are built; there are no solvers, endpoints or screens yet. Anything marked *(planned)* below does not exist yet.
 
 ## The problem
 
@@ -27,6 +27,20 @@ Choose how many of each recipe to make, in whole numbers, so that no ingredient 
                 xᵢ ≥ 0, xᵢ an integer
 
 where `xᵢ` is the number of recipe *i* made, `fᵢ` the people it feeds, `aᵢⱼ` the amount of ingredient *j* it uses and `bⱼ` the amount of ingredient *j* available.
+
+## Recipe and pantry data
+
+Recipes are read from `data/recipes.json` and stock from `data/pantry.json`, so a recipe can be added without recompiling. Loading reports every problem at once, each with the path of the offending value:
+
+- "feeds" and every recipe quantity must be positive whole numbers;
+- a recipe needs a name and at least one ingredient;
+- recipe names, and ingredients within a recipe or the pantry, must be unique (letter case is ignored);
+- pantry quantities must be zero or more;
+- every ingredient a recipe uses must be listed in the pantry, with `0` if there is none in stock. This catches misspellings.
+
+## Checking a plan
+
+`PlanEvaluator` takes a hand-built or solver-built meal plan and reports the people fed and, for every ingredient, how much is used, left over or short. A plan is feasible when nothing is short. It is the single source of truth for ingredient accounting.
 
 ## Reference answer
 
@@ -57,6 +71,7 @@ Complexity and measured speed will be added with the benchmarks.
 
 ```
 RecipeOptimiser.slnx
+data/                                 Seeded recipes and pantry stock
 src/
   RecipeOptimiser.Domain/             Recipes, pantry, meal plans, feasibility
   RecipeOptimiser.Solvers/            The optimisation algorithms
@@ -116,7 +131,7 @@ Backend:
 dotnet test
 ```
 
-The .NET test projects are empty for now, so this reports that no tests are available.
+The unit tests cover the domain model, data loading and feasibility check. The property and integration test projects are still empty, so they report that no tests are available.
 
 Frontend:
 
