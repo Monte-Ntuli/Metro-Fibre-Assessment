@@ -6,7 +6,7 @@ A small meal-planning system that decides what to cook from a limited set of ing
 - They can also build a plan by hand and check straight away whether the ingredients stretch to it.
 - Every optimisation algorithm is written by hand, with no solver or optimisation libraries.
 
-> **Work in progress.** The domain model and data loading are built; there are no solvers, endpoints or screens yet. Anything marked *(planned)* below does not exist yet.
+> **Work in progress.** The domain model, data loading and feasibility check are built; there are no solvers, endpoints or screens yet. Anything marked *(planned)* below does not exist yet.
 
 ## The problem
 
@@ -37,6 +37,10 @@ Recipes are read from `data/recipes.json` and stock from `data/pantry.json`, so 
 - recipe names, and ingredients within a recipe or the pantry, must be unique (letter case is ignored);
 - pantry quantities must be zero or more;
 - every ingredient a recipe uses must be listed in the pantry, with `0` if there is none in stock. This catches misspellings.
+
+## Checking a plan
+
+`PlanEvaluator` takes a hand-built or solver-built meal plan and reports the people fed and, for every ingredient, how much is used, left over or short. A plan is feasible when nothing is short. It is the single source of truth for ingredient accounting.
 
 ## Reference answer
 
@@ -127,7 +131,7 @@ Backend:
 dotnet test
 ```
 
-The unit tests cover the domain model and data loading. The property and integration test projects are still empty, so they report that no tests are available.
+The unit tests cover the domain model, data loading and feasibility check. The property and integration test projects are still empty, so they report that no tests are available.
 
 Frontend:
 

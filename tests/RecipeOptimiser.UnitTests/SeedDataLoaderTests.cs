@@ -8,10 +8,6 @@ public class SeedDataLoaderTests
 {
     private const string Pantry = """{ "ingredients": { "Dough": 10, "Meat": 0 } }""";
 
-    private static MealProblem LoadSeedData() => SeedDataLoader.Load(
-        Path.Combine(AppContext.BaseDirectory, "data", "recipes.json"),
-        Path.Combine(AppContext.BaseDirectory, "data", "pantry.json"));
-
     private static string Recipes(params string[] recipes) =>
         $$"""{ "recipes": [ {{string.Join(',', recipes)}} ] }""";
 
@@ -29,7 +25,7 @@ public class SeedDataLoaderTests
     public void Seed_recipes_match_the_reference_table(
         string name, int feeds, int dough, int meat, int lettuce, int tomato, int cheese, int cucumber, int olives)
     {
-        var recipe = Assert.Single(LoadSeedData().Recipes, r => r.Name == name);
+        var recipe = Assert.Single(SeedData.Load().Recipes, r => r.Name == name);
         string[] ingredients = ["Dough", "Meat", "Lettuce", "Tomato", "Cheese", "Cucumber", "Olives"];
 
         Assert.Equal(feeds, recipe.Feeds);
@@ -41,7 +37,7 @@ public class SeedDataLoaderTests
     [Fact]
     public void Seed_pantry_matches_the_reference_stock()
     {
-        var stock = LoadSeedData().Pantry.Stock.ToDictionary(s => s.Ingredient.Name, s => s.Quantity);
+        var stock = SeedData.Load().Pantry.Stock.ToDictionary(s => s.Ingredient.Name, s => s.Quantity);
 
         Assert.Equal(
             new Dictionary<string, int>
