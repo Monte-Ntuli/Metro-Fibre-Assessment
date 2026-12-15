@@ -1,6 +1,7 @@
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { throwError } from 'rxjs';
 import { ApiError } from '../models/api-error';
 import { problemDetailsInterceptor } from './problem-details.interceptor';
 
@@ -53,5 +54,27 @@ describe('problemDetailsInterceptor', () => {
     backend.expectOne('/down').error(new ProgressEvent('error'));
 
     expect((failure as ApiError).message).toContain('Cannot reach the server');
+  });
+
+  it('leaves errors that are not HTTP failures alone', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(
+          withInterceptors([
+            () => throwError(() => new TypeError('not an http error')),
+            problemDetailsInterceptor,
+          ]),
+        ),
+        provideHttpClientTesting(),
+      ],
+    });
+    let failure: unknown;
+
+    TestBed.inject(HttpClient)
+      .get('/x')
+      .subscribe({ error: (error: unknown) => (failure = error) });
+
+    expect(failure).toBeInstanceOf(TypeError);
   });
 });

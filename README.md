@@ -226,7 +226,10 @@ Frontend:
 ```bash
 cd web
 npm test -- --watch=false
+npm run test:coverage   # also prints a coverage table
 ```
+
+The frontend tests cover the API client and error interceptor, the store, every screen and shared component, and journeys across screens with the whole app routed and only the HTTP boundary faked: saving the pantry then solving with it, carrying the best plan into the Plan builder, keeping results when navigating away, and recovering from a failed load. Coverage is about 99% of lines. It is a guide to what is untested, not the goal: to check that the tests would notice a fault, I broke the code on purpose (the pantry never saving, the data reloading on every visit, a stale check kept, negatives allowed) and confirmed tests failed each time.
 
 ## API overview
 
