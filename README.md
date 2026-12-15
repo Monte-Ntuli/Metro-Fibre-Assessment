@@ -70,6 +70,14 @@ The explanation says what to cook, how many people each dish feeds, what is left
 
 On the reference data one more cucumber, olive, cheese or dough would each feed one more person. That includes cucumber even though the `fewest-leftovers` plan leaves one over, because the best plan with three cucumbers is a different one.
 
+## Feeding a set number of people
+
+Sometimes the question is not "how many can I feed?" but "can I feed exactly N, and with what?". `POST /api/v1/meal-plans/for-people` takes a number of people and returns the dishes to cook for exactly that many.
+
+It first finds the true maximum with branch-and-bound. A target at or above the maximum is answered by the best plans, and counts as met only if it equals the maximum. A target below it is searched by trying every count of every recipe and keeping the plans whose total is nearest the target, with two cuts: counts that overshoot by more than the best distance so far are skipped, and a branch is dropped when even every undecided recipe at its own maximum cannot get near enough. When two totals are equally close, the lower one wins, so the cook never makes more than asked when it can be avoided. Plans with the same total are ranked by the chosen tie-break rule.
+
+If exactly N cannot be fed, the answer says so, gives the closest plan and states the most the pantry can feed. The worst case is that of the exhaustive solver, so the API's time limit applies, and more than 1,000 tied plans gives a 422, as elsewhere.
+
 ## Solvers
 
 | Solver | Approach | Exact |
@@ -186,7 +194,7 @@ The screens so far:
 
 - **Recipes** lists each recipe with how many people it feeds and its ingredients.
 - **Pantry** is a form with one field per ingredient. Each quantity must be a whole number from 0 to 1,000,000, the same rules the API applies, and a broken rule shows an inline message under that field. *Save pantry* applies the quantities for the Solve screen to use, and *Reset to default* restores the stock the API supplies.
-- **Solve** has a solver picker, a tie-break picker and a *Solve* button. It solves with the saved pantry and shows the people fed, whether the answer is proven best or only an estimate, the plain-language explanation, what to cook, each ingredient's stock, use and leftover (limiting ones highlighted), what one more unit of each would feed, the other plans that tie, and the solver, time and steps taken. The tie-break picker is switched off for the greedy solvers, which give one estimate and have no ties to break.
+- **Solve** starts with *Feed a set number of people*: enter a number and *Find the dishes* shows what to cook for exactly that many, or the closest the pantry allows, and says which. Below it, a second part feeds as many as possible. It has a solver picker, a tie-break picker and a *Solve* button. It solves with the saved pantry and shows the people fed, whether the answer is proven best or only an estimate, the plain-language explanation, what to cook, each ingredient's stock, use and leftover (limiting ones highlighted), what one more unit of each would feed, the other plans that tie, and the solver, time and steps taken. The tie-break picker applies to feeding a set number too; the greedy solvers give one estimate, so for them it changes nothing in Solve.
 - **Plan builder** has one field per recipe for how many of that dish to cook. *Check plan* asks the API whether the saved pantry covers it, then says how many people it feeds, or exactly which ingredients are short and by how much, with a table of stock, need, leftover and missing. *Use the best plan from Solve* fills the fields from the last Solve result, and *Clear* sets them back to zero. Editing a count removes the previous result, so an out-of-date answer is never shown.
 
 Both screens show a loading note while the data is on the way, and a failure message with a *Try again* button if it cannot be loaded. The structure:
@@ -228,6 +236,7 @@ npm test -- --watch=false
 | `GET /api/v1/pantry` | The default pantry stock |
 | `GET /api/v1/solvers` | The available solvers and tie-break rules |
 | `POST /api/v1/meal-plans/optimise` | Best plan, all optimal plans, leftovers, binding ingredients and solve time |
+| `POST /api/v1/meal-plans/for-people` | The plan that feeds exactly N people, or the closest one, with the most the pantry can feed |
 | `POST /api/v1/meal-plans/check` | Whether a hand-built plan is feasible and how many it feeds |
 
 Only `pantry` is required to optimise; `recipes`, `solver` and `tieBreak` are optional:

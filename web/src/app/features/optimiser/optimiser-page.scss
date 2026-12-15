@@ -42,3 +42,31 @@ button[type='submit'] {
     cursor: progress;
   }
 }
+
+h3 {
+  margin: 0 0 0.25rem;
+}
+
+.best {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.field input {
+  width: 12rem;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  font: inherit;
+
+  &[aria-invalid='true'] {
+    border-color: var(--danger);
+  }
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.875rem;
+}

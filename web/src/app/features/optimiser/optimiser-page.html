@@ -5,46 +5,85 @@
   failedMessage="The solvers could not be loaded."
   (retry)="store.loadReferenceData()"
 >
-  <p class="hint">Works out the meals that feed the most people from the pantry you saved.</p>
-
-  <form class="controls" (submit)="$event.preventDefault(); store.optimise()">
-    <div class="field">
-      <label for="solver">Solver</label>
-      <select id="solver" (change)="pickSolver($event)">
-        @for (solver of store.solvers(); track solver.name) {
-          <option [value]="solver.name" [selected]="solver.name === store.solver()">
-            {{ solver.name }}{{ solver.isExact ? '' : ' (estimate)' }}
-          </option>
-        }
-      </select>
-    </div>
-
-    <div class="field">
-      <label for="tie-break">Tie-break</label>
-      <select id="tie-break" [disabled]="!tieBreakApplies()" (change)="pickTieBreak($event)">
-        @for (rule of store.tieBreakRules(); track rule) {
-          <option [value]="rule" [selected]="rule === store.tieBreak()">{{ rule }}</option>
-        }
-      </select>
-    </div>
-
-    <button type="submit" [disabled]="solving()">{{ solving() ? 'Solving…' : 'Solve' }}</button>
-  </form>
-
-  @if (!tieBreakApplies()) {
+  <section aria-labelledby="target-heading">
+    <h3 id="target-heading">Feed a set number of people</h3>
     <p class="hint">
-      This solver gives one estimate, so there are no tied plans to choose between.
+      Enter how many people you need to feed. You get the dishes to cook for exactly that many, or
+      the closest the pantry allows.
     </p>
-  }
 
-  @switch (store.optimisationStatus()) {
-    @case ('success') {
-      @if (store.result(); as result) {
-        <app-result-view [result]="result" />
+    <form class="controls" (submit)="$event.preventDefault(); planForPeople()" novalidate>
+      <div class="field">
+        <label for="people">People to feed</label>
+        <input
+          id="people"
+          type="number"
+          inputmode="numeric"
+          step="1"
+          min="1"
+          [formControl]="people"
+          [attr.aria-invalid]="peopleMessage() ? 'true' : null"
+          [attr.aria-describedby]="peopleMessage() ? 'people-error' : null"
+        />
+        @if (peopleMessage(); as message) {
+          <p class="error" id="people-error">{{ message }}</p>
+        }
+      </div>
+
+      <button type="submit" [disabled]="planning()">
+        {{ planning() ? 'Finding…' : 'Find the dishes' }}
+      </button>
+    </form>
+
+    @if (store.targetResult(); as target) {
+      <app-target-result-view [result]="target" />
+    }
+  </section>
+
+  <section aria-labelledby="best-heading" class="best">
+    <h3 id="best-heading">Feed as many people as possible</h3>
+    <p class="hint">Works out the meals that feed the most people from the pantry you saved.</p>
+
+    <form class="controls" (submit)="$event.preventDefault(); store.optimise()">
+      <div class="field">
+        <label for="solver">Solver</label>
+        <select id="solver" (change)="pickSolver($event)">
+          @for (solver of store.solvers(); track solver.name) {
+            <option [value]="solver.name" [selected]="solver.name === store.solver()">
+              {{ solver.name }}{{ solver.isExact ? '' : ' (estimate)' }}
+            </option>
+          }
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="tie-break">Tie-break</label>
+        <select id="tie-break" (change)="pickTieBreak($event)">
+          @for (rule of store.tieBreakRules(); track rule) {
+            <option [value]="rule" [selected]="rule === store.tieBreak()">{{ rule }}</option>
+          }
+        </select>
+      </div>
+
+      <button type="submit" [disabled]="solving()">{{ solving() ? 'Solving…' : 'Solve' }}</button>
+    </form>
+
+    @if (!tieBreakApplies()) {
+      <p class="hint">
+        This solver gives one estimate, so the tie-break does not change its result. It still
+        applies when feeding a set number of people.
+      </p>
+    }
+
+    @switch (store.optimisationStatus()) {
+      @case ('success') {
+        @if (store.result(); as result) {
+          <app-result-view [result]="result" />
+        }
+      }
+      @case ('idle') {
+        <p class="hint">Press Solve to see the result.</p>
       }
     }
-    @case ('idle') {
-      <p class="hint">Press Solve to see the result.</p>
-    }
-  }
+  </section>
 </app-load-state>
