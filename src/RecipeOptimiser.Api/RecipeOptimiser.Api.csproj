@@ -5,7 +5,16 @@
     <ProjectReference Include="..\RecipeOptimiser.Solvers\RecipeOptimiser.Solvers.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.3.1" />
+  </ItemGroup>
+
   <PropertyGroup>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="..\..\data\*.json" Link="data\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 
 </Project>
