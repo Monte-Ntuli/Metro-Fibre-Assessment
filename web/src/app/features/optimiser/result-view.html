@@ -1,0 +1,107 @@
+<section class="result" aria-label="Result">
+  <div class="headline">
+    <p class="total">
+      <strong>{{ result().peopleFed }}</strong>
+      {{ result().peopleFed === 1 ? 'person' : 'people' }} fed
+    </p>
+    @if (result().isOptimal) {
+      <span class="badge optimal">Proven best possible</span>
+    } @else {
+      <span class="badge heuristic" title="A quick estimate that may not be the best possible"
+        >Estimate, not proven best</span
+      >
+    }
+  </div>
+
+  <p class="explanation">{{ result().explanation }}</p>
+
+  <h3>What to cook</h3>
+  @if (dishes().length === 0) {
+    <p class="empty">Nothing can be cooked with this pantry.</p>
+  } @else {
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Recipe</th>
+          <th scope="col" class="num">Made</th>
+          <th scope="col" class="num">People fed</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (dish of dishes(); track dish.recipe) {
+          <tr>
+            <th scope="row">{{ dish.recipe }}</th>
+            <td class="num">{{ dish.count }}</td>
+            <td class="num">{{ dish.peopleFed }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+
+  <h3>Ingredients</h3>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Ingredient</th>
+        <th scope="col" class="num">In stock</th>
+        <th scope="col" class="num">Used</th>
+        <th scope="col" class="num">Left over</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (usage of result().bestPlan.ingredients; track usage.ingredient) {
+        <tr [class.limiting]="bindingIngredients().has(usage.ingredient)">
+          <th scope="row">
+            {{ usage.ingredient }}
+            @if (bindingIngredients().has(usage.ingredient)) {
+              <span class="tag">limiting</span>
+            }
+          </th>
+          <td class="num">{{ usage.available }}</td>
+          <td class="num">{{ usage.used }}</td>
+          <td class="num">{{ usage.leftover }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+
+  @if (result().extraUnitGains.length > 0) {
+    <h3>If you had one more</h3>
+    <ul class="gains">
+      @for (gain of result().extraUnitGains; track gain.ingredient) {
+        <li>
+          One more {{ gain.ingredient }} feeds <strong>{{ gain.extraPeopleFed }}</strong> more
+        </li>
+      }
+    </ul>
+  }
+
+  @if (otherPlans().length > 0) {
+    <h3>Other plans that feed {{ result().peopleFed }}</h3>
+    <ul class="plans">
+      @for (plan of otherPlans(); track $index) {
+        <li>{{ plan }}</li>
+      }
+    </ul>
+  }
+
+  <dl class="facts">
+    <div>
+      <dt>Solver</dt>
+      <dd>{{ result().solver }}</dd>
+    </div>
+    <div>
+      <dt>Tie-break</dt>
+      <dd>{{ result().tieBreak }}</dd>
+    </div>
+    <div>
+      <dt>Solve time</dt>
+      <dd>{{ solveTime() }}</dd>
+    </div>
+    <div>
+      <dt>Steps taken</dt>
+      <dd>{{ result().nodesVisited }}</dd>
+    </div>
+  </dl>
+</section>
