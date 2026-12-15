@@ -1,0 +1,30 @@
+<h2>Recipes</h2>
+
+<app-load-state
+  [status]="store.referenceStatus()"
+  failedMessage="The recipes could not be loaded."
+  (retry)="store.loadReferenceData()"
+>
+  @if (rows().length === 0) {
+    <p class="empty">There are no recipes to show.</p>
+  } @else {
+    <ul class="recipes">
+      @for (recipe of rows(); track recipe.name) {
+        <li>
+          <h3>{{ recipe.name }}</h3>
+          <p class="feeds">
+            Feeds {{ recipe.feeds }} {{ recipe.feeds === 1 ? 'person' : 'people' }}
+          </p>
+          <ul class="ingredients" [attr.aria-label]="recipe.name + ' ingredients'">
+            @for (ingredient of recipe.ingredients; track ingredient.name) {
+              <li>
+                <span>{{ ingredient.name }}</span>
+                <span>{{ ingredient.quantity }}</span>
+              </li>
+            }
+          </ul>
+        </li>
+      }
+    </ul>
+  }
+</app-load-state>

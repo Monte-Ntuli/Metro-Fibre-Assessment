@@ -1,0 +1,46 @@
+<h2>Pantry</h2>
+
+<app-load-state
+  [status]="store.referenceStatus()"
+  failedMessage="The pantry could not be loaded."
+  (retry)="store.loadReferenceData()"
+>
+  @if (ingredients().length === 0) {
+    <p class="empty">The pantry has no ingredients.</p>
+  } @else {
+    <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <p class="hint">Units in stock for each ingredient, as whole numbers from 0 to 1,000,000.</p>
+
+      <div class="fields">
+        @for (name of ingredients(); track name) {
+          <div class="field">
+            <label [for]="'stock-' + name">{{ name }}</label>
+            <input
+              [id]="'stock-' + name"
+              type="number"
+              inputmode="numeric"
+              step="1"
+              [formControlName]="name"
+              [attr.aria-invalid]="messageFor(name) ? 'true' : null"
+              [attr.aria-describedby]="messageFor(name) ? 'error-' + name : null"
+              (input)="edited()"
+            />
+            @if (messageFor(name); as message) {
+              <p class="error" [id]="'error-' + name">{{ message }}</p>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="actions">
+        <button type="submit" class="primary">Save pantry</button>
+        <button type="button" (click)="reset()">Reset to default</button>
+        @if (saved()) {
+          <span class="saved" role="status">Pantry saved.</span>
+        } @else if (form.dirty) {
+          <span class="unsaved">Unsaved changes</span>
+        }
+      </div>
+    </form>
+  }
+</app-load-state>

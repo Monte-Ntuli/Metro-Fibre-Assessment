@@ -9,6 +9,8 @@ import {
   PantryResponse,
   Recipe,
   SolversResponse,
+  TargetRequest,
+  TargetResponse,
 } from '../models/api.models';
 import { API_BASE_URL } from './api-base-url';
 
@@ -35,6 +37,10 @@ export class RecipeOptimiserApi {
 
   optimise(request: OptimiseRequest): Observable<OptimiseResponse> {
     return this.http.post<OptimiseResponse>(`${this.baseUrl}/meal-plans/optimise`, request);
+  }
+
+  forPeople(request: TargetRequest): Observable<TargetResponse> {
+    return this.http.post<TargetResponse>(`${this.baseUrl}/meal-plans/for-people`, request);
   }
 
   check(request: CheckRequest): Observable<CheckResponse> {

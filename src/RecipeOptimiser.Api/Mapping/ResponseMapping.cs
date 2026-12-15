@@ -38,6 +38,26 @@ internal static class ResponseMapping
         [.. outcome.Explanation.ExtraUnitGains.Select(g => new ExtraUnitGainDto(g.Ingredient.Name, g.ExtraPeopleFed))],
         outcome.Explanation.Text);
 
+    public static TargetResponse ToResponse(
+        this TargetOutcome outcome, MealProblem problem, ITieBreakRule tieBreak) => new(
+        outcome.Target,
+        outcome.IsExactMatch,
+        outcome.PeopleFed,
+        outcome.MaxPeopleFed,
+        tieBreak.Name,
+        outcome.SolveTime.TotalMilliseconds,
+        outcome.NodesVisited,
+        new BestPlanDto(
+            [.. problem.Recipes
+                .Where(r => outcome.Plans[0].Plan.CountOf(r.Name) > 0)
+                .Select(r => new DishDto(
+                    r.Name,
+                    outcome.Plans[0].Plan.CountOf(r.Name),
+                    (long)r.Feeds * outcome.Plans[0].Plan.CountOf(r.Name)))],
+            [.. outcome.Plans[0].Ingredients.Select(ToDto)]),
+        [.. outcome.Plans.Skip(1).Select(p => new PlanDto(p.Plan.Counts))],
+        outcome.Explanation);
+
     private static IngredientUsageDto ToDto(IngredientUsage usage) =>
         new(usage.Ingredient.Name, usage.Available, usage.Used, usage.Leftover, usage.Shortfall);
 }
