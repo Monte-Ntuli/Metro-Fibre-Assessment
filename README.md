@@ -6,7 +6,7 @@ A small meal-planning system that decides what to cook from a limited set of ing
 - They can also build a plan by hand and check straight away whether the ingredients stretch to it.
 - Every optimisation algorithm is written by hand, with no solver or optimisation libraries.
 
-> **Work in progress.** The domain model, data loading and feasibility check are built; there are no solvers, endpoints or screens yet. Anything marked *(planned)* below does not exist yet.
+> **Work in progress.** The domain model, data loading, feasibility check, solvers, tie-break rules, explanations, the API and the command-line tool are built, and the Angular app has its structure but not yet its screens. Anything marked *(planned)* below does not exist yet.
 
 ## The problem
 
@@ -54,18 +54,59 @@ The maximum is **12 people**. There are 260 feasible combinations, and five of t
 | 1 | 2 | 0 | 1 | 1 | 1 | 12 |
 | 2 | 0 | 2 | 0 | 0 | 2 | 12 |
 
-Because the best answer is not unique, the application will return every optimal plan and use a tie-break rule to recommend one *(planned)*: fewest leftovers, most variety or fewest dishes.
+Because the best answer is not unique, every optimal plan is kept and a tie-break rule recommends one:
 
-## Solvers *(planned)*
+| Rule | Prefers | Picks on the reference data (burger, pie, sandwich, pasta, salad, pizza) |
+|---|---|---|
+| `fewest-leftovers` | The fewest ingredient units left, each counting the same | 1, 2, 0, 1, 1, 1 |
+| `most-variety` | The most different recipes | 1, 1, 1, 1, 1, 1 |
+| `fewest-dishes` | The fewest dishes to cook | 0, 0, 2, 1, 0, 2 |
+
+Rules can be chained, each deciding only what the earlier ones leave level. Plans still level keep the order the solver lists them in, so all exact solvers recommend the same plan.
+
+## Explaining a plan
+
+The explanation says what to cook, how many people each dish feeds, what is left over and what limited the result. Because dishes are whole, "used up" alone does not show what matters, so each ingredient can also be given one extra unit and the problem solved again. The **binding constraint** is the ingredients whose extra unit feeds more people; if none does, it is the ingredients that are used up.
+
+On the reference data one more cucumber, olive, cheese or dough would each feed one more person. That includes cucumber even though the `fewest-leftovers` plan leaves one over, because the best plan with three cucumbers is a different one.
+
+## Solvers
 
 | Solver | Approach | Exact |
 |---|---|---|
-| Exhaustive | Tries every combination. The baseline the others are tested against | Yes |
+| Exhaustive | Tries every combination the stock allows. The baseline the others are tested against | Yes |
 | Branch and bound | Depth-first search that prunes branches that cannot beat the best plan so far | Yes |
 | Dynamic programming | Memoised search over the remaining stock | Yes |
 | Greedy | Repeatedly cooks the best remaining dish by a simple rule | No |
 
-Complexity and measured speed will be added with the benchmarks.
+Every solver implements `IMealPlanSolver`, and every plan it returns is checked by `PlanEvaluator`.
+
+**Exhaustive.** Each recipe can be made at most `uᵢ` times, set by its scarcest ingredient, so there are up to `∏(uᵢ + 1)` combinations: `O(m · ∏(uᵢ + 1))` time for `m` ingredients. It returns every optimal plan. The product grows exponentially with the number of recipes (with a limit of 4 each, 6 recipes give about 15,600 combinations and 20 give about 95 trillion), so it is only practical for small problems.
+
+**Branch and bound.** A depth-first search that decides the biggest dishes first, largest count first, and skips a branch when even an optimistic estimate cannot reach the best total found. It also returns every optimal plan, so only branches that cannot tie are skipped.
+
+The estimate takes one ingredient at a time. Recipes that use it share what is left, so they feed at most that amount times their best people-per-unit ratio. Recipes that do not use it are each counted at their own maximum. Neither part can be beaten, so the sum never underestimates, and the smallest sum over all ingredients is used. The worst case is still exponential.
+
+**Dynamic programming.** Answers "what is the most the remaining recipes can feed from this stock?" once per situation and remembers it, then follows those answers to list every optimal plan. A state is the next recipe to decide and the stock left, so there are at most `n × ∏(bⱼ + 1)` of them. That grows with the quantities, and exponentially with the number of ingredients: the reference stock allows about 175,000 stock vectors, while 20 ingredients with 10 units each allow about 7 × 10²⁰. The solver stops with a clear error after remembering 2,000,000 states.
+
+**Greedy.** Cooks the best remaining dish until nothing more fits, and never goes back on a choice. It is very fast but returns one plan and can miss the maximum. Dishes that score the same are taken in the order the recipe file lists them.
+
+| Rule | People fed on the reference data | Plan |
+|---|---:|---|
+| Biggest dish first (`greedy-biggest-dish`) | 11 | 2 pizzas, 1 pasta, 1 pie |
+| Most people per unit of ingredient (`greedy-ratio`) | 12 | 2 pizzas, 1 pasta, 2 sandwiches |
+
+The ratio rule reaching 12 here is luck of the data. With 10 flour, a dish feeding 7 from 6 flour and another feeding 5 from 5, both rules cook the first and feed 7, while two of the second feed 10. A greedy answer gives no sign that it is short, so it cannot be trusted without an exact solver to check it.
+
+Search steps on the reference data, the three exact solvers finding the same five plans. A step means something slightly different in each (for dynamic programming it includes reading back the plans), so compare them loosely:
+
+| Solver | Steps |
+|---|---:|
+| Exhaustive | 569 |
+| Branch and bound | 52 |
+| Dynamic programming | 376 |
+
+Measured speed will be added with the benchmarks.
 
 ## Solution structure
 
@@ -102,16 +143,34 @@ No database is needed.
 dotnet run --project src/RecipeOptimiser.Api --launch-profile http
 ```
 
-- API: <http://localhost:5183> (currently only returns a placeholder greeting)
-- Swagger UI *(planned)*
+- API: <http://localhost:5183/api/v1>
+- Swagger UI: <http://localhost:5183/swagger>
+- OpenAPI document: <http://localhost:5183/openapi/v1.json>
+
+| Setting | Purpose | Default |
+|---|---|---|
+| `Cors__AllowedOrigins__0` ... | Origins allowed to call the API | `http://localhost:4200` |
+| `Optimisation__TimeLimit` | Longest one request may spend solving | `00:00:10` |
+| `SeedData__Directory` | Folder holding `recipes.json` and `pantry.json` | `data` next to the built API |
 
 ## Run the command-line tool
 
 ```bash
-dotnet run --project src/RecipeOptimiser.Cli
+dotnet run --project src/RecipeOptimiser.Cli -- --pantry data/pantry.json --solver branch-and-bound --tie-break fewest-leftovers --all
 ```
 
-It currently only prints a placeholder greeting.
+The built program is called `optimise`. It uses the same solvers, tie-break rules and explanations as the API.
+
+| Option | Purpose | Default |
+|---|---|---|
+| `--pantry <file>` | Pantry JSON file, in the format of `data/pantry.json` | the seeded pantry |
+| `--recipes <file>` | Recipe JSON file, in the format of `data/recipes.json` | the seeded recipes |
+| `--solver <name>` | One of the solvers above | `branch-and-bound` |
+| `--tie-break <name>` | `fewest-leftovers`, `most-variety` or `fewest-dishes` | `fewest-leftovers` |
+| `--all` | List every optimal plan, not just the recommended one | off |
+| `--time-limit <secs>` | Stop if solving takes longer | no limit |
+
+Ctrl+C stops a long search cleanly. Exit codes: 0 done, 1 could not solve (unreadable or invalid input, too large, out of time), 2 wrong usage, 130 cancelled.
 
 ## Run the frontend
 
@@ -121,7 +180,21 @@ npm ci
 npm start
 ```
 
-Open <http://localhost:4200>. The app does not call the API yet.
+Open <http://localhost:4200>, with the API running. The app calls the API at the address in `web/src/environments/environment.development.ts` (`http://localhost:5183/api/v1`); a production build uses `/api/v1` on the same origin, from `environment.ts`.
+
+The screens so far are placeholders. What exists is the structure they will use:
+
+```
+web/src/app/
+  core/api/          RecipeOptimiserApi, the only code that uses HttpClient
+  core/interceptors/ turns problem details responses into user-friendly messages
+  core/models/       typed request and response shapes, and ApiError
+  state/             OptimiserStore, the one place state lives
+  features/          one folder per screen: recipes, pantry, optimiser, plan-builder
+  shared/            reusable components: error banner, placeholder, not-found
+```
+
+State uses Angular signals rather than NgRx. The state is small and each part is a single request that is loading, done or failed, so a store library's actions, reducers and effects would add code without adding clarity. Screens only read the store's signals and call its methods, so the signals could move behind a library later without changing them.
 
 ## Run the tests
 
@@ -131,7 +204,7 @@ Backend:
 dotnet test
 ```
 
-The unit tests cover the domain model, data loading and feasibility check. The property and integration test projects are still empty, so they report that no tests are available.
+The unit tests cover the domain model, solvers and command-line tool. The integration tests run the real API in memory and call every endpoint. The property test project is still empty, so it reports that no tests are available.
 
 Frontend:
 
@@ -140,17 +213,34 @@ cd web
 npm test -- --watch=false
 ```
 
-## API overview *(planned)*
+## API overview
 
 | Method and path | Purpose |
 |---|---|
 | `GET /api/v1/recipes` | List the seeded recipes |
 | `GET /api/v1/pantry` | The default pantry stock |
 | `GET /api/v1/solvers` | The available solvers and tie-break rules |
-| `POST /api/v1/meal-plans/optimise` | Best plan, all optimal plans, leftovers, binding constraint and solve time |
+| `POST /api/v1/meal-plans/optimise` | Best plan, all optimal plans, leftovers, binding ingredients and solve time |
 | `POST /api/v1/meal-plans/check` | Whether a hand-built plan is feasible and how many it feeds |
 
-Errors will be returned as RFC 9457 `ProblemDetails` with field-level validation messages.
+Only `pantry` is required to optimise; `recipes`, `solver` and `tieBreak` are optional:
+
+```bash
+curl -X POST http://localhost:5183/api/v1/meal-plans/optimise \
+  -H 'Content-Type: application/json' \
+  -d '{"pantry":{"Cucumber":2,"Olives":2,"Lettuce":3,"Meat":6,"Tomato":6,"Cheese":8,"Dough":10}}'
+```
+
+Errors are RFC 9457 `ProblemDetails`; validation errors name each field.
+
+| Status | Meaning |
+|---|---|
+| 200 | A result. A hand-built plan that is short of ingredients is a result too |
+| 400 | Invalid input, including unknown fields |
+| 422 | Valid, but too large to solve: out of time, too many tied plans or too many states |
+| 500 | Unexpected failure |
+
+A request may hold up to 30 recipes and 30 ingredients, numbers up to 1,000,000 and 256 KB in all. A solver lists at most 1,000 tied plans.
 
 ## Assumptions
 
@@ -163,6 +253,9 @@ Errors will be returned as RFC 9457 `ProblemDetails` with field-level validation
 ## Trade-offs and limitations
 
 - **Hand-written algorithms.** They show the working, but will not match a commercial solver on large problems.
+- **Hand-written argument parsing.** The command line has few options, so it has no help-generating library, and the options are described in this README and by `--help`.
+- **Limits instead of queuing.** Requests are capped and timed out, but there is no rate limiting, so many large requests at once would still load the server.
+- **The extra-unit analysis is best effort.** If it runs out of time, the plan is still returned, without it, and the binding ingredients are those used up.
 - **Exponential worst case.** Finding the exact optimum gets much slower as recipes and stock grow. The benchmarks will show where each solver stops being practical.
 
 ## Continuous integration

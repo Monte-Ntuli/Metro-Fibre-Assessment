@@ -1,4 +1,15 @@
+<header class="top">
+  <h1>Recipe Optimiser</h1>
+  <nav aria-label="Main">
+    @for (link of links; track link.path) {
+      <a [routerLink]="link.path" routerLinkActive="active">{{ link.label }}</a>
+    }
+  </nav>
+</header>
+
 <main>
-  <h1>{{ title() }}</h1>
+  @if (store.error(); as error) {
+    <app-error-banner [message]="error.message" (dismissed)="store.dismissError()" />
+  }
   <router-outlet />
 </main>

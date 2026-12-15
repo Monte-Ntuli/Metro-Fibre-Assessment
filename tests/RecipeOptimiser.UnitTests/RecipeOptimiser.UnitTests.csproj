@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\RecipeOptimiser.Domain\RecipeOptimiser.Domain.csproj" />
     <ProjectReference Include="..\..\src\RecipeOptimiser.Solvers\RecipeOptimiser.Solvers.csproj" />
+    <ProjectReference Include="..\..\src\RecipeOptimiser.Cli\RecipeOptimiser.Cli.csproj" />
   </ItemGroup>
 
 
