@@ -6,7 +6,7 @@ A small meal-planning system that decides what to cook from a limited set of ing
 - They can also build a plan by hand and check straight away whether the ingredients stretch to it.
 - Every optimisation algorithm is written by hand, with no solver or optimisation libraries.
 
-> **Work in progress.** The domain model, data loading, feasibility check, solvers, tie-break rules and plain-language explanations are built; there are no endpoints or screens yet. Anything marked *(planned)* below does not exist yet.
+> **Work in progress.** The domain model, data loading, feasibility check, solvers, tie-break rules, explanations and the API are built; the command-line tool and screens are not. Anything marked *(planned)* below does not exist yet.
 
 ## The problem
 
@@ -143,8 +143,15 @@ No database is needed.
 dotnet run --project src/RecipeOptimiser.Api --launch-profile http
 ```
 
-- API: <http://localhost:5183> (currently only returns a placeholder greeting)
-- Swagger UI *(planned)*
+- API: <http://localhost:5183/api/v1>
+- Swagger UI: <http://localhost:5183/swagger>
+- OpenAPI document: <http://localhost:5183/openapi/v1.json>
+
+| Setting | Purpose | Default |
+|---|---|---|
+| `Cors__AllowedOrigins__0` ... | Origins allowed to call the API | `http://localhost:4200` |
+| `Optimisation__TimeLimit` | Longest one request may spend solving | `00:00:10` |
+| `SeedData__Directory` | Folder holding `recipes.json` and `pantry.json` | `data` next to the built API |
 
 ## Run the command-line tool
 
@@ -172,7 +179,7 @@ Backend:
 dotnet test
 ```
 
-The unit tests cover the domain model, data loading, feasibility check and solvers. The property and integration test projects are still empty, so they report that no tests are available.
+The unit tests cover the domain model and solvers. The integration tests run the real API in memory and call every endpoint. The property test project is still empty, so it reports that no tests are available.
 
 Frontend:
 
@@ -181,17 +188,34 @@ cd web
 npm test -- --watch=false
 ```
 
-## API overview *(planned)*
+## API overview
 
 | Method and path | Purpose |
 |---|---|
 | `GET /api/v1/recipes` | List the seeded recipes |
 | `GET /api/v1/pantry` | The default pantry stock |
 | `GET /api/v1/solvers` | The available solvers and tie-break rules |
-| `POST /api/v1/meal-plans/optimise` | Best plan, all optimal plans, leftovers, binding constraint and solve time |
+| `POST /api/v1/meal-plans/optimise` | Best plan, all optimal plans, leftovers, binding ingredients and solve time |
 | `POST /api/v1/meal-plans/check` | Whether a hand-built plan is feasible and how many it feeds |
 
-Errors will be returned as RFC 9457 `ProblemDetails` with field-level validation messages.
+Only `pantry` is required to optimise; `recipes`, `solver` and `tieBreak` are optional:
+
+```bash
+curl -X POST http://localhost:5183/api/v1/meal-plans/optimise \
+  -H 'Content-Type: application/json' \
+  -d '{"pantry":{"Cucumber":2,"Olives":2,"Lettuce":3,"Meat":6,"Tomato":6,"Cheese":8,"Dough":10}}'
+```
+
+Errors are RFC 9457 `ProblemDetails`; validation errors name each field.
+
+| Status | Meaning |
+|---|---|
+| 200 | A result. A hand-built plan that is short of ingredients is a result too |
+| 400 | Invalid input, including unknown fields |
+| 422 | Valid, but too large to solve: out of time, too many tied plans or too many states |
+| 500 | Unexpected failure |
+
+A request may hold up to 30 recipes and 30 ingredients, numbers up to 1,000,000 and 256 KB in all. A solver lists at most 1,000 tied plans.
 
 ## Assumptions
 
@@ -204,6 +228,8 @@ Errors will be returned as RFC 9457 `ProblemDetails` with field-level validation
 ## Trade-offs and limitations
 
 - **Hand-written algorithms.** They show the working, but will not match a commercial solver on large problems.
+- **Limits instead of queuing.** Requests are capped and timed out, but there is no rate limiting, so many large requests at once would still load the server.
+- **The extra-unit analysis is best effort.** If it runs out of time, the plan is still returned, without it, and the binding ingredients are those used up.
 - **Exponential worst case.** Finding the exact optimum gets much slower as recipes and stock grow. The benchmarks will show where each solver stops being practical.
 
 ## Continuous integration

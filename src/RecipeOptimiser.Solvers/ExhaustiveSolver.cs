@@ -32,7 +32,7 @@ public sealed class ExhaustiveSolver : IMealPlanSolver
         var search = new Search(problem, cancellationToken);
         search.Visit(0, 0);
 
-        return SolverResult.Create(problem, search.Best, search.Plans, search.NodesVisited);
+        return SolverResult.Create(problem, search.Plans.Best, search.Plans.ToPlans(problem), search.NodesVisited);
     }
 
     private sealed class Search
@@ -50,9 +50,7 @@ public sealed class ExhaustiveSolver : IMealPlanSolver
             _counts = new int[problem.Recipes.Length];
         }
 
-        public long Best { get; private set; }
-
-        public List<MealPlan> Plans { get; } = [];
+        public BestPlans Plans { get; } = new();
 
         public long NodesVisited { get; private set; }
 
@@ -63,7 +61,7 @@ public sealed class ExhaustiveSolver : IMealPlanSolver
 
             if (recipe == _counts.Length)
             {
-                Record(peopleFed);
+                Plans.Offer(peopleFed, _counts);
                 return;
             }
 
@@ -77,22 +75,6 @@ public sealed class ExhaustiveSolver : IMealPlanSolver
                 Visit(recipe + 1, checked(peopleFed + count * _problem.Recipes[recipe].Feeds));
                 _stock.Take(recipe, -(int)count);
             }
-        }
-
-        private void Record(long peopleFed)
-        {
-            if (peopleFed < Best)
-            {
-                return;
-            }
-
-            if (peopleFed > Best)
-            {
-                Best = peopleFed;
-                Plans.Clear();
-            }
-
-            Plans.Add(new MealPlan(_problem.Recipes.Select((r, i) => KeyValuePair.Create(r.Name, _counts[i]))));
         }
     }
 }
