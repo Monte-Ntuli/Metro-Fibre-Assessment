@@ -2,7 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { NEVER, of, throwError } from 'rxjs';
 import { RecipeOptimiserApi } from '../../core/api/recipe-optimiser-api';
 import { ApiError } from '../../core/models/api-error';
-import { OptimiseRequest, OptimiseResponse } from '../../core/models/api.models';
+import {
+  OptimiseRequest,
+  OptimiseResponse,
+  TargetRequest,
+  TargetResponse,
+} from '../../core/models/api.models';
 import { OptimiserStore } from '../../state/optimiser.store';
 import { OptimiserPage } from './optimiser-page';
 import { describePlan } from './result-view';
@@ -40,8 +45,31 @@ const response: OptimiseResponse = {
   explanation: 'This plan feeds 12 people.',
 };
 
-async function setUp(optimise: (r: OptimiseRequest) => unknown = () => of(response)) {
+const target: TargetResponse = {
+  targetPeople: 7,
+  isExactMatch: true,
+  peopleFed: 7,
+  maxPeopleFed: 12,
+  tieBreak: 'FewestLeftovers',
+  solveTimeMilliseconds: 0.2,
+  nodesVisited: 90,
+  bestPlan: {
+    dishes: [
+      { recipe: 'Pie', count: 2, peopleFed: 6 },
+      { recipe: 'Burger', count: 1, peopleFed: 1 },
+    ],
+    ingredients: [{ ingredient: 'Dough', available: 10, used: 5, leftover: 5, shortfall: 0 }],
+  },
+  otherPlans: [{ counts: { Pie: 1, Burger: 4 } }],
+  explanation: 'This plan feeds exactly 7 people.',
+};
+
+async function setUp(
+  optimise: (r: OptimiseRequest) => unknown = () => of(response),
+  forPeople: (r: TargetRequest) => unknown = () => of(target),
+) {
   const optimiseSpy = vi.fn(optimise);
+  const forPeopleSpy = vi.fn(forPeople);
   TestBed.configureTestingModule({
     providers: [
       {
@@ -51,6 +79,7 @@ async function setUp(optimise: (r: OptimiseRequest) => unknown = () => of(respon
           getPantry: () => of({ pantry: { Dough: 10 } }),
           getSolvers: () => of(solvers),
           optimise: optimiseSpy,
+          forPeople: forPeopleSpy,
         },
       },
     ],
@@ -62,7 +91,7 @@ async function setUp(optimise: (r: OptimiseRequest) => unknown = () => of(respon
   const element = fixture.nativeElement as HTMLElement;
 
   const solve = async () => {
-    element.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    element.querySelectorAll<HTMLButtonElement>('button[type="submit"]')[1].click();
     await fixture.whenStable();
   };
   const pick = async (id: string, value: string) => {
@@ -72,7 +101,15 @@ async function setUp(optimise: (r: OptimiseRequest) => unknown = () => of(respon
     await fixture.whenStable();
   };
 
-  return { element, optimiseSpy, solve, pick, store: TestBed.inject(OptimiserStore) };
+  return {
+    element,
+    optimiseSpy,
+    forPeopleSpy,
+    fixture,
+    solve,
+    pick,
+    store: TestBed.inject(OptimiserStore),
+  };
 }
 
 describe('OptimiserPage', () => {
@@ -141,7 +178,7 @@ describe('OptimiserPage', () => {
     ]);
   });
 
-  it('says an estimate is not proven, and turns the tie-break off for it', async () => {
+  it('says an estimate is not proven, and explains the tie-break does not change it', async () => {
     const { element, solve, pick } = await setUp(() =>
       of({ ...response, isOptimal: false, optimalPlans: [], extraUnitGains: [] }),
     );
@@ -149,7 +186,7 @@ describe('OptimiserPage', () => {
     await pick('solver', 'GreedyRatio');
     await solve();
 
-    expect(element.querySelector<HTMLSelectElement>('#tie-break')!.disabled).toBe(true);
+    expect(element.textContent).toContain('so the tie-break does not change its result');
     expect(element.querySelector('.badge')?.textContent).toContain('Estimate, not proven best');
     expect(element.querySelector('.plans')).toBeNull();
     expect(element.querySelector('.gains')).toBeNull();
@@ -160,7 +197,7 @@ describe('OptimiserPage', () => {
 
     await solve();
 
-    const button = element.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const button = element.querySelectorAll<HTMLButtonElement>('button[type="submit"]')[1];
     expect(button.disabled).toBe(true);
     expect(button.textContent).toContain('Solving…');
   });
@@ -191,6 +228,90 @@ describe('OptimiserPage', () => {
     await solve();
 
     expect(element.textContent).toContain('Nothing can be cooked with this pantry.');
+  });
+});
+
+describe('OptimiserPage feeding a set number of people', () => {
+  const ask = async (ctx: Awaited<ReturnType<typeof setUp>>, value: string) => {
+    const field = ctx.element.querySelector<HTMLInputElement>('#people')!;
+    field.value = value;
+    field.dispatchEvent(new Event('input'));
+    field.dispatchEvent(new Event('blur'));
+    await ctx.fixture.whenStable();
+  };
+  const find = async (ctx: Awaited<ReturnType<typeof setUp>>) => {
+    ctx.element.querySelectorAll<HTMLButtonElement>('button[type="submit"]')[0].click();
+    await ctx.fixture.whenStable();
+  };
+
+  it('sends the number of people with the saved pantry and tie-break', async () => {
+    const ctx = await setUp();
+
+    await ask(ctx, '7');
+    await find(ctx);
+
+    expect(ctx.forPeopleSpy).toHaveBeenCalledWith({
+      people: 7,
+      pantry: { Dough: 10 },
+      tieBreak: 'FewestLeftovers',
+    });
+  });
+
+  it('shows the dishes, and that it is exactly the number asked for', async () => {
+    const ctx = await setUp();
+
+    await ask(ctx, '7');
+    await find(ctx);
+
+    const view = ctx.element.querySelector('app-target-result-view')!;
+    expect(view.querySelector('.total')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      '7 people fed',
+    );
+    expect(view.querySelector('.badge')?.textContent).toContain('Exactly the 7 you asked for');
+    expect(view.querySelectorAll('tbody tr')).toHaveLength(3);
+    expect(view.querySelector('.plans')?.textContent).toContain('Pie × 1, Burger × 4');
+    expect(view.querySelector('.most')?.textContent).toContain('most this pantry can feed is 12');
+  });
+
+  it('says when it can only get close', async () => {
+    const ctx = await setUp(undefined, () =>
+      of({ ...target, targetPeople: 50, isExactMatch: false, peopleFed: 12, otherPlans: [] }),
+    );
+
+    await ask(ctx, '50');
+    await find(ctx);
+
+    expect(ctx.element.querySelector('app-target-result-view .badge')?.textContent).toContain(
+      'Closest possible to 50',
+    );
+  });
+
+  it.each([
+    ['', 'Enter how many people to feed.'],
+    ['0', 'Enter at least 1.'],
+    ['-2', 'Enter at least 1.'],
+    ['2.5', 'Use a whole number.'],
+    ['1000001', 'Cannot be more than 1,000,000.'],
+  ])('rejects "%s" without asking the API', async (value, message) => {
+    const ctx = await setUp();
+
+    await ask(ctx, value);
+    await find(ctx);
+
+    expect(ctx.element.querySelector('#people-error')?.textContent).toBe(message);
+    expect(ctx.forPeopleSpy).not.toHaveBeenCalled();
+  });
+
+  it('shows no result, and leaves the explanation to the app banner, when it fails', async () => {
+    const ctx = await setUp(undefined, () =>
+      throwError(() => new ApiError('That problem is too large.', 422)),
+    );
+
+    await ask(ctx, '7');
+    await find(ctx);
+
+    expect(ctx.element.querySelector('app-target-result-view')).toBeNull();
+    expect(ctx.store.error()?.message).toBe('That problem is too large.');
   });
 });
 

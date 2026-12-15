@@ -9,6 +9,7 @@ import {
   Quantities,
   Recipe,
   SolversResponse,
+  TargetResponse,
 } from '../core/models/api.models';
 
 export type LoadStatus = 'idle' | 'loading' | 'success' | 'error';
@@ -43,6 +44,7 @@ export class OptimiserStore {
 
   private readonly reference = signal<Remote<ReferenceData>>(idle());
   private readonly optimisation = signal<Remote<OptimiseResponse>>(idle());
+  private readonly targeting = signal<Remote<TargetResponse>>(idle());
   private readonly checking = signal<Remote<CheckResponse>>(idle());
   private readonly pantryState = signal<Quantities>({});
   private readonly solverState = signal<string | null>(null);
@@ -71,13 +73,21 @@ export class OptimiserStore {
   readonly optimisationStatus = computed(() => this.optimisation().status);
   readonly result = computed(() => this.optimisation().data);
 
+  /** The latest plan for a set number of people. */
+  readonly targetStatus = computed(() => this.targeting().status);
+  readonly targetResult = computed(() => this.targeting().data);
+
   /** The latest check of a hand-built plan. */
   readonly checkStatus = computed(() => this.checking().status);
   readonly checkResult = computed(() => this.checking().data);
 
   /** The error to show, until the user dismisses it or a new request starts. */
   readonly error = computed(() => {
-    const failed = this.reference().error ?? this.optimisation().error ?? this.checking().error;
+    const failed =
+      this.reference().error ??
+      this.optimisation().error ??
+      this.targeting().error ??
+      this.checking().error;
     return failed !== null && failed !== this.dismissedError() ? failed : null;
   });
 
@@ -138,6 +148,17 @@ export class OptimiserStore {
         ...(tieBreak && { tieBreak }),
       }),
       this.optimisation,
+      (response) => response,
+    );
+  }
+
+  /** Finds the plan that feeds exactly this many people from the current pantry. */
+  planForPeople(people: number): void {
+    const tieBreak = this.tieBreak();
+
+    this.run(
+      this.api.forPeople({ people, pantry: this.pantry(), ...(tieBreak && { tieBreak }) }),
+      this.targeting,
       (response) => response,
     );
   }

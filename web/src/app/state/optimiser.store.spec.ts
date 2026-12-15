@@ -8,6 +8,8 @@ import {
   OptimiseRequest,
   OptimiseResponse,
   SolversResponse,
+  TargetRequest,
+  TargetResponse,
 } from '../core/models/api.models';
 import { OptimiserStore } from './optimiser.store';
 
@@ -30,6 +32,7 @@ class FakeApi {
   getPantry = vi.fn(() => of({ pantry: { Dough: 10, Meat: 6 } }));
   getSolvers = vi.fn(() => of(solvers));
   optimise = vi.fn((_: OptimiseRequest): Observable<OptimiseResponse> => of(optimised));
+  forPeople = vi.fn((_: TargetRequest) => of({ peopleFed: 7 } as unknown as TargetResponse));
   check = vi.fn((_: CheckRequest): Observable<CheckResponse> =>
     of({ isFeasible: true } as CheckResponse),
   );
@@ -203,5 +206,30 @@ describe('OptimiserStore', () => {
 
     expect(store.checkStatus()).toBe('error');
     expect(store.error()?.message).toBe('Unknown recipe.');
+  });
+
+  it('plans for a set number of people with the pantry and tie-break chosen', () => {
+    store.loadReferenceData();
+    store.selectTieBreak('most-variety');
+
+    store.planForPeople(7);
+
+    expect(api.forPeople).toHaveBeenCalledWith({
+      people: 7,
+      pantry: { Dough: 10, Meat: 6 },
+      tieBreak: 'most-variety',
+    });
+    expect(store.targetStatus()).toBe('success');
+    expect(store.targetResult()?.peopleFed).toBe(7);
+  });
+
+  it('reports a failed plan for a set number as an error', () => {
+    store.loadReferenceData();
+    api.forPeople.mockReturnValue(throwError(() => new ApiError('Too large.', 422)));
+
+    store.planForPeople(7);
+
+    expect(store.targetStatus()).toBe('error');
+    expect(store.error()?.message).toBe('Too large.');
   });
 });

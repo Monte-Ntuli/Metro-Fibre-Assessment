@@ -85,3 +85,26 @@ public sealed record CheckResponse(
     long PeopleFed,
     IReadOnlyList<IngredientUsageDto> Ingredients,
     IReadOnlyList<IngredientUsageDto> Shortages);
+
+/// <summary>The plan for a number of people.</summary>
+/// <param name="TargetPeople">The number asked for.</param>
+/// <param name="IsExactMatch">Whether the plan feeds exactly that many.</param>
+/// <param name="PeopleFed">People fed by the plan. Differs from the target when it cannot be met.</param>
+/// <param name="MaxPeopleFed">The most the stock can feed.</param>
+/// <param name="TieBreak">The tie-break rule used.</param>
+/// <param name="SolveTimeMilliseconds">How long the search took.</param>
+/// <param name="NodesVisited">Search steps the search took.</param>
+/// <param name="BestPlan">The recommended plan.</param>
+/// <param name="OtherPlans">The other plans feeding the same number.</param>
+/// <param name="Explanation">The recommended plan in plain language.</param>
+public sealed record TargetResponse(
+    long TargetPeople,
+    bool IsExactMatch,
+    long PeopleFed,
+    long MaxPeopleFed,
+    string TieBreak,
+    double SolveTimeMilliseconds,
+    long NodesVisited,
+    BestPlanDto BestPlan,
+    IReadOnlyList<PlanDto> OtherPlans,
+    string Explanation);

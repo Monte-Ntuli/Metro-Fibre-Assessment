@@ -34,6 +34,11 @@ internal static class ApiEndpoints
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
+        api.MapPost("/meal-plans/for-people", ForPeople)
+            .WithSummary("Find the plan that feeds an exact number of people")
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
         api.MapPost("/meal-plans/check", Check)
             .WithSummary("Check a plan built by hand")
             .ProducesValidationProblem();
@@ -78,6 +83,51 @@ internal static class ApiEndpoints
                 title: "The problem is too large to solve.",
                 detail: $"Solving took longer than {limit.TotalSeconds:0.###} seconds. "
                     + "Try fewer recipes, less stock or another solver.");
+        }
+    }
+
+    private static Results<Ok<TargetResponse>, ProblemHttpResult> ForPeople(
+        TargetRequest request,
+        MealProblem seeded,
+        IOptions<OptimisationOptions> options,
+        CancellationToken aborted)
+    {
+        var reader = new RequestReader();
+        var tieBreak = TieBreakRules.Find(request.TieBreak ?? TieBreakRules.DefaultName);
+
+        if (request.People is null or < 1)
+        {
+            reader.Add("people", "Expected a whole number of people, at least 1.");
+        }
+        else if (request.People > InputLimits.MaxNumber)
+        {
+            reader.Add("people", $"No more than {InputLimits.MaxNumber:N0} people are accepted.");
+        }
+
+        if (tieBreak is null)
+        {
+            reader.Add("tieBreak", $"Choose one of: {string.Join(", ", TieBreakRules.All.Select(r => r.Name))}.");
+        }
+
+        var problem = reader.ReadProblem(request.Pantry, request.Recipes, seeded);
+        reader.ThrowIfInvalid();
+
+        var limit = options.Value.TimeLimit;
+        using var timeout = new CancellationTokenSource(limit);
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(aborted, timeout.Token);
+
+        try
+        {
+            var outcome = TargetPeopleFinder.Find(problem, request.People!.Value, tieBreak!, either.Token);
+            return TypedResults.Ok(outcome.ToResponse(problem, tieBreak!));
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested && !aborted.IsCancellationRequested)
+        {
+            return TypedResults.Problem(
+                statusCode: StatusCodes.Status422UnprocessableEntity,
+                title: "The problem is too large to solve.",
+                detail: $"Solving took longer than {limit.TotalSeconds:0.###} seconds. "
+                    + "Try fewer recipes or less stock.");
         }
     }
 
