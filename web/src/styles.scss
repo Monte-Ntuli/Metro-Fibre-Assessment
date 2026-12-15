@@ -1,1 +1,29 @@
-/* You can add global styles to this file, and also import other style files */
+:root {
+  --text: #1c1f23;
+  --background: #f6f7f9;
+  --surface: #ffffff;
+  --border: #d5d9e0;
+  --hover: #eceff3;
+  --accent: #1a5fb4;
+  --accent-contrast: #ffffff;
+  --danger: #a4161a;
+  --danger-surface: #fdecea;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
