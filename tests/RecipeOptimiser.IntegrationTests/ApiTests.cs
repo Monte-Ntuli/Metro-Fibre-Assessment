@@ -11,6 +11,7 @@ public class ApiTests(WebApplicationFactory<Program> factory) : IClassFixture<We
 {
     private const string Optimise = "/api/v1/meal-plans/optimise";
     private const string Check = "/api/v1/meal-plans/check";
+    private const string ForPeople = "/api/v1/meal-plans/for-people";
     private const string Pantry =
         """{"Cucumber":2,"Olives":2,"Lettuce":3,"Meat":6,"Tomato":6,"Cheese":8,"Dough":10}""";
 
@@ -216,4 +217,61 @@ public class ApiTests(WebApplicationFactory<Program> factory) : IClassFixture<We
     [InlineData("/openapi/v1.json")]
     public async Task Serves_the_API_documentation(string url) =>
         Assert.Equal(HttpStatusCode.OK, (await _client.GetAsync(url)).StatusCode);
+
+    [Fact]
+    public async Task Finds_a_plan_for_an_exact_number_of_people()
+    {
+        var body = await Json(await Post(ForPeople, $$"""{"people":7,"pantry":{{Pantry}}}"""));
+
+        Assert.True(body.GetProperty("isExactMatch").GetBoolean());
+        Assert.Equal(7, body.GetProperty("peopleFed").GetInt64());
+        Assert.Equal(12, body.GetProperty("maxPeopleFed").GetInt64());
+        Assert.Equal(7, body.GetProperty("bestPlan").GetProperty("dishes").EnumerateArray()
+            .Sum(d => d.GetProperty("peopleFed").GetInt64()));
+        Assert.Contains("exactly 7 people", body.GetProperty("explanation").GetString());
+    }
+
+    [Fact]
+    public async Task Offers_the_best_it_can_when_the_target_is_too_high()
+    {
+        var body = await Json(await Post(ForPeople, $$"""{"people":50,"pantry":{{Pantry}}}"""));
+
+        Assert.False(body.GetProperty("isExactMatch").GetBoolean());
+        Assert.Equal(12, body.GetProperty("peopleFed").GetInt64());
+        Assert.Equal(4, body.GetProperty("otherPlans").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Applies_the_tie_break_to_a_target_plan()
+    {
+        var fewest = await Json(await Post(ForPeople, $$"""{"people":12,"pantry":{{Pantry}},"tieBreak":"fewest-dishes"}"""));
+        var variety = await Json(await Post(ForPeople, $$"""{"people":12,"pantry":{{Pantry}},"tieBreak":"most-variety"}"""));
+
+        Assert.Equal("fewest-dishes", fewest.GetProperty("tieBreak").GetString());
+        Assert.NotEqual(
+            fewest.GetProperty("bestPlan").GetProperty("dishes").GetRawText(),
+            variety.GetProperty("bestPlan").GetProperty("dishes").GetRawText());
+    }
+
+    [Theory]
+    [InlineData("""{"pantry":{"Flour":1},"recipes":[]}""", "people")]
+    [InlineData("""{"people":0,"pantry":{"Flour":1},"recipes":[]}""", "people")]
+    [InlineData("""{"people":-4,"pantry":{"Flour":1},"recipes":[]}""", "people")]
+    [InlineData("""{"people":1000001,"pantry":{"Flour":1},"recipes":[]}""", "people")]
+    [InlineData("""{"people":2,"recipes":[]}""", "pantry")]
+    [InlineData("""{"people":2,"pantry":{"Flour":1},"recipes":[],"tieBreak":"coin-toss"}""", "tieBreak")]
+    public async Task A_target_request_names_the_invalid_field(string request, string field)
+    {
+        var problem = await Problem(await Post(ForPeople, request), HttpStatusCode.BadRequest);
+
+        Assert.Contains(field, ErrorFields(problem));
+    }
+
+    [Fact]
+    public async Task A_target_with_too_many_tied_plans_is_unprocessable()
+    {
+        var request = """{"people":999,"pantry":{"Flour":1000},"recipes":[{"name":"A","feeds":1,"ingredients":{"Flour":1}},{"name":"B","feeds":1,"ingredients":{"Flour":1}}]}""";
+
+        await Problem(await Post(ForPeople, request), HttpStatusCode.UnprocessableEntity);
+    }
 }

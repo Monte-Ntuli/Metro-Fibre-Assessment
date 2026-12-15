@@ -1,10 +1,27 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { PagePlaceholder } from '../../shared/page-placeholder/page-placeholder';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { LoadState } from '../../shared/load-state/load-state';
+import { OptimiserStore } from '../../state/optimiser.store';
 
+/** Lists the recipes the optimiser chooses from. */
 @Component({
   selector: 'app-recipes-page',
-  imports: [PagePlaceholder],
+  imports: [LoadState],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: '<app-page-placeholder title="Recipes" />',
+  templateUrl: './recipes-page.html',
+  styleUrl: './recipes-page.scss',
 })
-export class RecipesPage {}
+export class RecipesPage {
+  protected readonly store = inject(OptimiserStore);
+
+  /** Each recipe with its ingredients as a list, so the template stays simple. */
+  protected readonly rows = computed(() =>
+    this.store.recipes().map((recipe) => ({
+      name: recipe.name,
+      feeds: recipe.feeds,
+      ingredients: Object.entries(recipe.ingredients).map(([name, quantity]) => ({
+        name,
+        quantity,
+      })),
+    })),
+  );
+}

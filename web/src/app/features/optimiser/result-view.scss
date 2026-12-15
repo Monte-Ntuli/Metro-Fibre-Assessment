@@ -1,0 +1,119 @@
+.result {
+  margin-top: 1.5rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+}
+
+.headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.total {
+  margin: 0;
+  font-size: 1.5rem;
+
+  strong {
+    font-size: 2rem;
+  }
+}
+
+.badge {
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+
+  &.optimal {
+    background: #dff3e6;
+    color: var(--success);
+  }
+
+  &.heuristic {
+    background: #fff1d6;
+    color: #8a5a00;
+  }
+}
+
+.explanation {
+  margin: 0.75rem 0 0;
+}
+
+h3 {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 1rem;
+}
+
+table {
+  width: 100%;
+  max-width: 36rem;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: 0.35rem 0.5rem;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    font-weight: normal;
+  }
+
+  thead th,
+  tbody th {
+    font-weight: 600;
+  }
+
+  .num {
+    text-align: right;
+  }
+
+  tr.limiting {
+    background: #fff8e6;
+  }
+}
+
+.tag {
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 0.25rem;
+  background: #fff1d6;
+  color: #8a5a00;
+  font-size: 0.75rem;
+  font-weight: normal;
+}
+
+.gains,
+.plans {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.empty {
+  color: var(--muted);
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  margin: 1.25rem 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+
+  dt {
+    font-size: 0.8rem;
+  }
+
+  dd {
+    margin: 0;
+    color: var(--text);
+  }
+}
+
+.most {
+  margin: 1.25rem 0 0;
+  color: var(--muted);
+}

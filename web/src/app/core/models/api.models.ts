@@ -91,3 +91,27 @@ export interface CheckResponse {
   ingredients: IngredientUsage[];
   shortages: IngredientUsage[];
 }
+
+export interface TargetRequest {
+  people: number;
+  pantry: Quantities;
+  /** Omit to use the seeded recipes. */
+  recipes?: Recipe[];
+  /** Omit for the default tie-break rule. */
+  tieBreak?: string;
+}
+
+export interface TargetResponse {
+  targetPeople: number;
+  /** False when exactly that many cannot be fed; the plan is then the closest one. */
+  isExactMatch: boolean;
+  peopleFed: number;
+  maxPeopleFed: number;
+  tieBreak: string;
+  solveTimeMilliseconds: number;
+  nodesVisited: number;
+  bestPlan: BestPlan;
+  /** Other plans that feed the same number. */
+  otherPlans: PlanCounts[];
+  explanation: string;
+}
