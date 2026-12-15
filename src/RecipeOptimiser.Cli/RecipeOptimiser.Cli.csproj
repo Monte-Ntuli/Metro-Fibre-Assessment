@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <ProjectReference Include="..\RecipeOptimiser.Domain\RecipeOptimiser.Domain.csproj" />
@@ -7,6 +7,11 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <AssemblyName>optimise</AssemblyName>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="..\..\data\*.json" Link="data\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 
 </Project>

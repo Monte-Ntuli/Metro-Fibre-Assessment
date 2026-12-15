@@ -6,7 +6,7 @@ A small meal-planning system that decides what to cook from a limited set of ing
 - They can also build a plan by hand and check straight away whether the ingredients stretch to it.
 - Every optimisation algorithm is written by hand, with no solver or optimisation libraries.
 
-> **Work in progress.** The domain model, data loading, feasibility check, solvers, tie-break rules, explanations and the API are built; the command-line tool and screens are not. Anything marked *(planned)* below does not exist yet.
+> **Work in progress.** The domain model, data loading, feasibility check, solvers, tie-break rules, explanations, the API and the command-line tool are built; the screens are not. Anything marked *(planned)* below does not exist yet.
 
 ## The problem
 
@@ -156,10 +156,21 @@ dotnet run --project src/RecipeOptimiser.Api --launch-profile http
 ## Run the command-line tool
 
 ```bash
-dotnet run --project src/RecipeOptimiser.Cli
+dotnet run --project src/RecipeOptimiser.Cli -- --pantry data/pantry.json --solver branch-and-bound --tie-break fewest-leftovers --all
 ```
 
-It currently only prints a placeholder greeting.
+The built program is called `optimise`. It uses the same solvers, tie-break rules and explanations as the API.
+
+| Option | Purpose | Default |
+|---|---|---|
+| `--pantry <file>` | Pantry JSON file, in the format of `data/pantry.json` | the seeded pantry |
+| `--recipes <file>` | Recipe JSON file, in the format of `data/recipes.json` | the seeded recipes |
+| `--solver <name>` | One of the solvers above | `branch-and-bound` |
+| `--tie-break <name>` | `fewest-leftovers`, `most-variety` or `fewest-dishes` | `fewest-leftovers` |
+| `--all` | List every optimal plan, not just the recommended one | off |
+| `--time-limit <secs>` | Stop if solving takes longer | no limit |
+
+Ctrl+C stops a long search cleanly. Exit codes: 0 done, 1 could not solve (unreadable or invalid input, too large, out of time), 2 wrong usage, 130 cancelled.
 
 ## Run the frontend
 
@@ -179,7 +190,7 @@ Backend:
 dotnet test
 ```
 
-The unit tests cover the domain model and solvers. The integration tests run the real API in memory and call every endpoint. The property test project is still empty, so it reports that no tests are available.
+The unit tests cover the domain model, solvers and command-line tool. The integration tests run the real API in memory and call every endpoint. The property test project is still empty, so it reports that no tests are available.
 
 Frontend:
 
@@ -228,6 +239,7 @@ A request may hold up to 30 recipes and 30 ingredients, numbers up to 1,000,000 
 ## Trade-offs and limitations
 
 - **Hand-written algorithms.** They show the working, but will not match a commercial solver on large problems.
+- **Hand-written argument parsing.** The command line has few options, so it has no help-generating library, and the options are described in this README and by `--help`.
 - **Limits instead of queuing.** Requests are capped and timed out, but there is no rate limiting, so many large requests at once would still load the server.
 - **The extra-unit analysis is best effort.** If it runs out of time, the plan is still returned, without it, and the binding ingredients are those used up.
 - **Exponential worst case.** Finding the exact optimum gets much slower as recipes and stock grow. The benchmarks will show where each solver stops being practical.
