@@ -6,7 +6,7 @@ A small meal-planning system that decides what to cook from a limited set of ing
 - They can also build a plan by hand and check straight away whether the ingredients stretch to it.
 - Every optimisation algorithm is written by hand, with no solver or optimisation libraries.
 
-> **Work in progress.** The domain model, data loading, feasibility check, solvers, tie-break rules, explanations, the API and the command-line tool are built, and the Angular app has its structure but not yet its screens. Anything marked *(planned)* below does not exist yet.
+> **Work in progress.** The domain model, data loading, feasibility check, solvers, tie-break rules, explanations, the API and the command-line tool are built, and the Angular app has its structure, the Recipes screen and the Pantry screen. The Solve and Plan builder screens are still placeholders. Anything marked *(planned)* below does not exist yet.
 
 ## The problem
 
@@ -182,7 +182,13 @@ npm start
 
 Open <http://localhost:4200>, with the API running. The app calls the API at the address in `web/src/environments/environment.development.ts` (`http://localhost:5183/api/v1`); a production build uses `/api/v1` on the same origin, from `environment.ts`.
 
-The screens so far are placeholders. What exists is the structure they will use:
+The screens so far:
+
+- **Recipes** lists each recipe with how many people it feeds and its ingredients.
+- **Pantry** is a form with one field per ingredient. Each quantity must be a whole number from 0 to 1,000,000, the same rules the API applies, and a broken rule shows an inline message under that field. *Save pantry* applies the quantities for the Solve screen to use, and *Reset to default* restores the stock the API supplies.
+- **Solve** and **Plan builder** are placeholders *(planned)*.
+
+Both screens show a loading note while the data is on the way, and a failure message with a *Try again* button if it cannot be loaded. The structure:
 
 ```
 web/src/app/
@@ -191,7 +197,7 @@ web/src/app/
   core/models/       typed request and response shapes, and ApiError
   state/             OptimiserStore, the one place state lives
   features/          one folder per screen: recipes, pantry, optimiser, plan-builder
-  shared/            reusable components: error banner, placeholder, not-found
+  shared/            reusable pieces: load-state, error banner, quantity validators, placeholder, not-found
 ```
 
 State uses Angular signals rather than NgRx. The state is small and each part is a single request that is loading, done or failed, so a store library's actions, reducers and effects would add code without adding clarity. Screens only read the store's signals and call its methods, so the signals could move behind a library later without changing them.
