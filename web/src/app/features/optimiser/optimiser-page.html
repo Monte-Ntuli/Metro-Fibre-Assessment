@@ -1,0 +1,50 @@
+<h2>Solve</h2>
+
+<app-load-state
+  [status]="store.referenceStatus()"
+  failedMessage="The solvers could not be loaded."
+  (retry)="store.loadReferenceData()"
+>
+  <p class="hint">Works out the meals that feed the most people from the pantry you saved.</p>
+
+  <form class="controls" (submit)="$event.preventDefault(); store.optimise()">
+    <div class="field">
+      <label for="solver">Solver</label>
+      <select id="solver" (change)="pickSolver($event)">
+        @for (solver of store.solvers(); track solver.name) {
+          <option [value]="solver.name" [selected]="solver.name === store.solver()">
+            {{ solver.name }}{{ solver.isExact ? '' : ' (estimate)' }}
+          </option>
+        }
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="tie-break">Tie-break</label>
+      <select id="tie-break" [disabled]="!tieBreakApplies()" (change)="pickTieBreak($event)">
+        @for (rule of store.tieBreakRules(); track rule) {
+          <option [value]="rule" [selected]="rule === store.tieBreak()">{{ rule }}</option>
+        }
+      </select>
+    </div>
+
+    <button type="submit" [disabled]="solving()">{{ solving() ? 'Solving…' : 'Solve' }}</button>
+  </form>
+
+  @if (!tieBreakApplies()) {
+    <p class="hint">
+      This solver gives one estimate, so there are no tied plans to choose between.
+    </p>
+  }
+
+  @switch (store.optimisationStatus()) {
+    @case ('success') {
+      @if (store.result(); as result) {
+        <app-result-view [result]="result" />
+      }
+    }
+    @case ('idle') {
+      <p class="hint">Press Solve to see the result.</p>
+    }
+  }
+</app-load-state>
