@@ -6,7 +6,7 @@ A small meal-planning system that decides what to cook from a limited set of ing
 - They can also build a plan by hand and check straight away whether the ingredients stretch to it.
 - Every optimisation algorithm is written by hand, with no solver or optimisation libraries.
 
-> **Work in progress.** The domain model, data loading, feasibility check, solvers, tie-break rules, explanations, the API and the command-line tool are built, and the Angular app has its structure, the Recipes, Pantry and Solve screens. The Plan builder screen is still a placeholder. Anything marked *(planned)* below does not exist yet.
+> **Work in progress.** The domain model, data loading, feasibility check, solvers, tie-break rules, explanations, the API and the command-line tool are built, and the Angular app has its structure, and all four screens: Recipes, Pantry, Solve and Plan builder. Anything marked *(planned)* below does not exist yet.
 
 ## The problem
 
@@ -187,7 +187,7 @@ The screens so far:
 - **Recipes** lists each recipe with how many people it feeds and its ingredients.
 - **Pantry** is a form with one field per ingredient. Each quantity must be a whole number from 0 to 1,000,000, the same rules the API applies, and a broken rule shows an inline message under that field. *Save pantry* applies the quantities for the Solve screen to use, and *Reset to default* restores the stock the API supplies.
 - **Solve** has a solver picker, a tie-break picker and a *Solve* button. It solves with the saved pantry and shows the people fed, whether the answer is proven best or only an estimate, the plain-language explanation, what to cook, each ingredient's stock, use and leftover (limiting ones highlighted), what one more unit of each would feed, the other plans that tie, and the solver, time and steps taken. The tie-break picker is switched off for the greedy solvers, which give one estimate and have no ties to break.
-- **Plan builder** is a placeholder *(planned)*.
+- **Plan builder** has one field per recipe for how many of that dish to cook. *Check plan* asks the API whether the saved pantry covers it, then says how many people it feeds, or exactly which ingredients are short and by how much, with a table of stock, need, leftover and missing. *Use the best plan from Solve* fills the fields from the last Solve result, and *Clear* sets them back to zero. Editing a count removes the previous result, so an out-of-date answer is never shown.
 
 Both screens show a loading note while the data is on the way, and a failure message with a *Try again* button if it cannot be loaded. The structure:
 

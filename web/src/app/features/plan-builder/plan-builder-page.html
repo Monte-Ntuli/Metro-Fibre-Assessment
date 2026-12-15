@@ -1,0 +1,91 @@
+<h2>Plan builder</h2>
+
+<app-load-state
+  [status]="store.referenceStatus()"
+  failedMessage="The recipes could not be loaded."
+  (retry)="store.loadReferenceData()"
+>
+  @if (store.recipes().length === 0) {
+    <p class="empty">There are no recipes to plan with.</p>
+  } @else {
+    <p class="hint">
+      Choose how many of each dish to cook, then check it against the pantry you saved.
+    </p>
+
+    <form [formGroup]="form" (ngSubmit)="check()" novalidate>
+      <div class="fields">
+        @for (recipe of store.recipes(); track recipe.name) {
+          <div class="field">
+            <label [for]="'count-' + recipe.name">
+              {{ recipe.name }}
+              <span class="feeds">feeds {{ recipe.feeds }}</span>
+            </label>
+            <input
+              [id]="'count-' + recipe.name"
+              type="number"
+              inputmode="numeric"
+              step="1"
+              [formControlName]="recipe.name"
+              [attr.aria-invalid]="messageFor(recipe.name) ? 'true' : null"
+              [attr.aria-describedby]="messageFor(recipe.name) ? 'error-' + recipe.name : null"
+            />
+            @if (messageFor(recipe.name); as message) {
+              <p class="error" [id]="'error-' + recipe.name">{{ message }}</p>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="actions">
+        <button type="submit" class="primary" [disabled]="checking()">
+          {{ checking() ? 'Checking…' : 'Check plan' }}
+        </button>
+        <button type="button" [disabled]="bestPlan() === null" (click)="useBestPlan()">
+          Use the best plan from Solve
+        </button>
+        <button type="button" (click)="clearPlan()">Clear</button>
+      </div>
+    </form>
+
+    @if (store.checkResult(); as check) {
+      <section class="outcome" aria-label="Check result" [class.bad]="!check.isFeasible">
+        @if (check.isFeasible) {
+          <p class="verdict ok">
+            This plan can be cooked and feeds <strong>{{ check.peopleFed }}</strong>
+            {{ check.peopleFed === 1 ? 'person' : 'people' }}.
+          </p>
+        } @else {
+          <p class="verdict no">
+            This plan cannot be cooked. Missing:
+            @for (short of check.shortages; track short.ingredient; let last = $last) {
+              {{ short.shortfall }} {{ short.ingredient }}{{ last ? '.' : ',' }}
+            }
+          </p>
+        }
+
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Ingredient</th>
+              <th scope="col" class="num">In stock</th>
+              <th scope="col" class="num">Needed</th>
+              <th scope="col" class="num">Left over</th>
+              <th scope="col" class="num">Missing</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (usage of check.ingredients; track usage.ingredient) {
+              <tr [class.short]="usage.shortfall > 0">
+                <th scope="row">{{ usage.ingredient }}</th>
+                <td class="num">{{ usage.available }}</td>
+                <td class="num">{{ usage.used }}</td>
+                <td class="num">{{ usage.leftover }}</td>
+                <td class="num">{{ usage.shortfall }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    }
+  }
+</app-load-state>

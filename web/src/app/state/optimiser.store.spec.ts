@@ -2,7 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { RecipeOptimiserApi } from '../core/api/recipe-optimiser-api';
 import { ApiError } from '../core/models/api-error';
-import { OptimiseRequest, OptimiseResponse, SolversResponse } from '../core/models/api.models';
+import {
+  CheckRequest,
+  CheckResponse,
+  OptimiseRequest,
+  OptimiseResponse,
+  SolversResponse,
+} from '../core/models/api.models';
 import { OptimiserStore } from './optimiser.store';
 
 const solvers: SolversResponse = {
@@ -24,6 +30,9 @@ class FakeApi {
   getPantry = vi.fn(() => of({ pantry: { Dough: 10, Meat: 6 } }));
   getSolvers = vi.fn(() => of(solvers));
   optimise = vi.fn((_: OptimiseRequest): Observable<OptimiseResponse> => of(optimised));
+  check = vi.fn((_: CheckRequest): Observable<CheckResponse> =>
+    of({ isFeasible: true } as CheckResponse),
+  );
 }
 
 describe('OptimiserStore', () => {
@@ -164,5 +173,35 @@ describe('OptimiserStore', () => {
     store.optimise();
 
     expect(store.error()?.message).toBe('Something went wrong.');
+  });
+
+  it('checks a plan against the current pantry', () => {
+    store.loadReferenceData();
+
+    store.checkPlan({ Pie: 2 });
+
+    expect(api.check).toHaveBeenCalledWith({ pantry: { Dough: 10, Meat: 6 }, counts: { Pie: 2 } });
+    expect(store.checkStatus()).toBe('success');
+    expect(store.checkResult()?.isFeasible).toBe(true);
+  });
+
+  it('forgets the check when asked', () => {
+    store.loadReferenceData();
+    store.checkPlan({ Pie: 2 });
+
+    store.clearCheck();
+
+    expect(store.checkStatus()).toBe('idle');
+    expect(store.checkResult()).toBeNull();
+  });
+
+  it('reports a failed check as an error', () => {
+    store.loadReferenceData();
+    api.check.mockReturnValue(throwError(() => new ApiError('Unknown recipe.', 400)));
+
+    store.checkPlan({ Nope: 1 });
+
+    expect(store.checkStatus()).toBe('error');
+    expect(store.error()?.message).toBe('Unknown recipe.');
   });
 });

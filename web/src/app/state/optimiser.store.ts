@@ -3,6 +3,7 @@ import { Observable, forkJoin } from 'rxjs';
 import { RecipeOptimiserApi } from '../core/api/recipe-optimiser-api';
 import { ApiError } from '../core/models/api-error';
 import {
+  CheckResponse,
   OptimiseResponse,
   PantryResponse,
   Quantities,
@@ -42,6 +43,7 @@ export class OptimiserStore {
 
   private readonly reference = signal<Remote<ReferenceData>>(idle());
   private readonly optimisation = signal<Remote<OptimiseResponse>>(idle());
+  private readonly checking = signal<Remote<CheckResponse>>(idle());
   private readonly pantryState = signal<Quantities>({});
   private readonly solverState = signal<string | null>(null);
   private readonly tieBreakState = signal<string | null>(null);
@@ -69,9 +71,13 @@ export class OptimiserStore {
   readonly optimisationStatus = computed(() => this.optimisation().status);
   readonly result = computed(() => this.optimisation().data);
 
+  /** The latest check of a hand-built plan. */
+  readonly checkStatus = computed(() => this.checking().status);
+  readonly checkResult = computed(() => this.checking().data);
+
   /** The error to show, until the user dismisses it or a new request starts. */
   readonly error = computed(() => {
-    const failed = this.reference().error ?? this.optimisation().error;
+    const failed = this.reference().error ?? this.optimisation().error ?? this.checking().error;
     return failed !== null && failed !== this.dismissedError() ? failed : null;
   });
 
@@ -134,6 +140,20 @@ export class OptimiserStore {
       this.optimisation,
       (response) => response,
     );
+  }
+
+  /** Checks whether the pantry has enough to cook the given number of each recipe. */
+  checkPlan(counts: Quantities): void {
+    this.run(
+      this.api.check({ pantry: this.pantry(), counts }),
+      this.checking,
+      (response) => response,
+    );
+  }
+
+  /** Forgets the last check, for when the plan it was about has changed. */
+  clearCheck(): void {
+    this.checking.set(idle());
   }
 
   /** Hides the current error. */
