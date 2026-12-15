@@ -74,6 +74,19 @@ public class ExactSolverTests
         }
     }
 
+    [Theory]
+    [MemberData(nameof(Solvers))]
+    public void Gives_up_when_too_many_plans_tie(string solver) =>
+        Assert.Throws<SolverLimitExceededException>(
+            () => All[solver].Solve(FlourProblem(SolverLimits.MaxOptimalPlans, ("A", 1, 1), ("B", 1, 1))));
+
+    [Theory]
+    [MemberData(nameof(Solvers))]
+    public void Lists_every_plan_up_to_the_limit(string solver) =>
+        Assert.Equal(
+            SolverLimits.MaxOptimalPlans,
+            All[solver].Solve(FlourProblem(SolverLimits.MaxOptimalPlans - 1, ("A", 1, 1), ("B", 1, 1))).Plans.Length);
+
     private static MealProblem RandomProblem(Random random)
     {
         Ingredient[] ingredients = [.. Enumerable.Range(0, random.Next(1, 5)).Select(i => new Ingredient($"I{i}"))];

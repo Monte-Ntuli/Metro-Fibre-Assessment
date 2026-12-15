@@ -134,6 +134,11 @@ public sealed class DynamicProgrammingSolver : IMealPlanSolver
         {
             if (recipe == _counts.Length)
             {
+                if (Plans.Count == SolverLimits.MaxOptimalPlans)
+                {
+                    throw SolverLimits.TooManyPlans();
+                }
+
                 Plans.Add(new MealPlan(
                     _problem.Recipes.Select((r, i) => KeyValuePair.Create(r.Name, _counts[i]))));
                 return;

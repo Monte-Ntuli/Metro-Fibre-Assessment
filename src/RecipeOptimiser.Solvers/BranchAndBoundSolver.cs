@@ -45,7 +45,7 @@ public sealed class BranchAndBoundSolver : IMealPlanSolver
         var search = new Search(problem, cancellationToken);
         search.Visit(0, 0);
 
-        return SolverResult.Create(problem, search.Best, search.SortedPlans(), search.NodesVisited);
+        return SolverResult.Create(problem, search.Plans.Best, search.Plans.ToPlans(problem), search.NodesVisited);
     }
 
     private sealed class Search
@@ -54,7 +54,6 @@ public sealed class BranchAndBoundSolver : IMealPlanSolver
         private readonly CancellationToken _cancellationToken;
         private readonly StockTracker _stock;
         private readonly int[] _counts;
-        private readonly List<int[]> _plans = [];
 
         // The order recipes are decided in: biggest first, to find a high total early.
         private readonly int[] _order;
@@ -84,18 +83,9 @@ public sealed class BranchAndBoundSolver : IMealPlanSolver
             })];
         }
 
-        public long Best { get; private set; }
+        public BestPlans Plans { get; } = new();
 
         public long NodesVisited { get; private set; }
-
-        /// <summary>The optimal plans, in the same order as the exhaustive solver lists them.</summary>
-        public IEnumerable<MealPlan> SortedPlans()
-        {
-            _plans.Sort((a, b) => a.AsSpan().SequenceCompareTo(b));
-
-            return _plans.Select(counts =>
-                new MealPlan(_problem.Recipes.Select((r, i) => KeyValuePair.Create(r.Name, counts[i]))));
-        }
 
         public void Visit(int depth, long peopleFed)
         {
@@ -104,12 +94,12 @@ public sealed class BranchAndBoundSolver : IMealPlanSolver
 
             if (depth == _order.Length)
             {
-                Record(peopleFed);
+                Plans.Offer(peopleFed, _counts);
                 return;
             }
 
             // Strictly less: a branch that can still tie the best must be searched.
-            if (peopleFed + UpperBound(depth) < Best)
+            if (peopleFed + UpperBound(depth) < Plans.Best)
             {
                 return;
             }
@@ -165,21 +155,5 @@ public sealed class BranchAndBoundSolver : IMealPlanSolver
         }
 
         private long Alone(int recipe) => (long)_stock.MaxCount(recipe) * _problem.Recipes[recipe].Feeds;
-
-        private void Record(long peopleFed)
-        {
-            if (peopleFed < Best)
-            {
-                return;
-            }
-
-            if (peopleFed > Best)
-            {
-                Best = peopleFed;
-                _plans.Clear();
-            }
-
-            _plans.Add([.. _counts]);
-        }
     }
 }
