@@ -71,6 +71,16 @@ describe('RecipeOptimiserApi', () => {
     request.flush({});
   });
 
+  it('posts a request to feed a set number of people as it was given', () => {
+    const body = { people: 7, pantry: { Dough: 10 }, tieBreak: 'most-variety' };
+    api.forPeople(body).subscribe();
+
+    const request = backend.expectOne('http://api.test/api/v1/meal-plans/for-people');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual(body);
+    request.flush({});
+  });
+
   it('uses the environment address unless told otherwise', () => {
     TestBed.resetTestingModule();
 
