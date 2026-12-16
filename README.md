@@ -6,8 +6,6 @@ A small meal-planning system that decides what to cook from a limited set of ing
 - They can also build a plan by hand and check straight away whether the ingredients stretch to it.
 - Every optimisation algorithm is written by hand, with no solver or optimisation libraries.
 
-> **Work in progress.** The domain model, data loading, feasibility check, solvers, tie-break rules, explanations, the API and the command-line tool are built, and the Angular app has its structure, and all four screens: Recipes, Pantry, Solve and Plan builder. Anything marked *(planned)* below does not exist yet.
-
 ## The problem
 
 | Recipe | Feeds | Dough | Meat | Lettuce | Tomato | Cheese | Cucumber | Olives |
@@ -114,7 +112,16 @@ Search steps on the reference data, the three exact solvers finding the same fiv
 | Branch and bound | 52 |
 | Dynamic programming | 376 |
 
-Measured speed will be added with the benchmarks.
+Measured with BenchmarkDotNet on an Apple M4 Pro, mean time per solve:
+
+| Solver | Reference problem | 15 recipes | 30 ingredients | Stock of 80 |
+|---|---:|---:|---:|---:|
+| Branch and bound | 9.4 µs | 217 µs | 102 µs | 1.0 ms |
+| Exhaustive | 11.5 µs | 21.8 ms | 11.6 ms | 55.0 ms |
+| Dynamic programming | 14.5 µs | 54.5 ms | 19.0 ms | 18.5 ms |
+| Greedy (either rule, not exact) | 1.5 µs | 2.2 µs | 2.9 µs | 1.4 µs |
+
+Branch and bound is the fastest exact solver on all four, which is why it is the default. [docs/benchmarks.md](docs/benchmarks.md) has the problem definitions, memory use, the point where each solver stops being practical and how to rerun it all.
 
 ## Solution structure
 
@@ -133,6 +140,7 @@ tests/
 benchmarks/
   RecipeOptimiser.Benchmarks/         Solver benchmarks
 web/                                  Angular app (standalone components, router, Vitest)
+docs/                                 Benchmark results
 .github/workflows/ci.yml              Builds and tests both halves on every push and pull request
 ```
 
@@ -286,7 +294,7 @@ A request may hold up to 30 recipes and 30 ingredients, numbers up to 1,000,000 
 - **Hand-written argument parsing.** The command line has few options, so it has no help-generating library, and the options are described in this README and by `--help`.
 - **Limits instead of queuing.** Requests are capped and timed out, but there is no rate limiting, so many large requests at once would still load the server.
 - **The extra-unit analysis is best effort.** If it runs out of time, the plan is still returned, without it, and the binding ingredients are those used up.
-- **Exponential worst case.** Finding the exact optimum gets much slower as recipes and stock grow. The benchmarks will show where each solver stops being practical.
+- **Exponential worst case.** Finding the exact optimum gets much slower as recipes and stock grow. With a 10 s limit, exhaustive search starts timing out around 30 recipes and branch and bound around 50, while dynamic programming hits its state limit from about 20. See [the benchmarks](docs/benchmarks.md).
 
 ## Continuous integration
 
