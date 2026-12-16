@@ -121,7 +121,7 @@ Measured with BenchmarkDotNet on an Apple M4 Pro, mean time per solve:
 | Dynamic programming | 14.5 µs | 54.5 ms | 19.0 ms | 18.5 ms |
 | Greedy (either rule, not exact) | 1.5 µs | 2.2 µs | 2.9 µs | 1.4 µs |
 
-Branch and bound is the fastest exact solver on all four, which is why it is the default. [docs/benchmarks.md](docs/benchmarks.md) has the problem definitions, memory use, the point where each solver stops being practical and how to rerun it all.
+Branch and bound is the fastest exact solver on all four, which is why it is the default. [docs/solver-comparison.md](docs/solver-comparison.md) compares the solvers on correctness, complexity and speed, and when to use each. [docs/benchmarks.md](docs/benchmarks.md) has the problem definitions, memory use, the point where each solver stops being practical and how to rerun it all.
 
 ## Solution structure
 
@@ -140,7 +140,7 @@ tests/
 benchmarks/
   RecipeOptimiser.Benchmarks/         Solver benchmarks
 web/                                  Angular app (standalone components, router, Vitest)
-docs/                                 Benchmark results
+docs/                                 Solver comparison and benchmark results
 .github/workflows/ci.yml              Builds and tests both halves on every push and pull request
 ```
 
