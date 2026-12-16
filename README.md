@@ -219,7 +219,18 @@ Backend:
 dotnet test
 ```
 
-The unit tests cover the domain model, solvers and command-line tool. The integration tests run the real API in memory and call every endpoint. The property test project is still empty, so it reports that no tests are available.
+The unit tests cover the domain model, solvers and command-line tool. The integration tests run the real API in memory and call every endpoint. The property tests use FsCheck (test tooling only; the algorithms stay hand-written). Instead of fixed examples they state rules that must hold for every problem and let FsCheck try hundreds of random small problems per rule, shrinking any failure to a minimal one and printing the seed to replay it. The rules include:
+
+- Every solver returns only plans that can be cooked, and feeding what it claims.
+- All exact solvers agree on the maximum and on every optimal plan, and the recommended plan does not depend on which one ran.
+- No solver, heuristic included, beats the optimum.
+- More stock never feeds fewer people, and dropping a recipe never feeds more.
+- The order of the recipes does not change the answer.
+- Every tie-break rule picks an optimal plan that no other optimal plan beats.
+- The plan for a set number of people is as close to the target as any plan can be, is a match exactly when the target is reachable, and takes the lower total when two are equally close.
+- Checking a plan is consistent: used stock is what the dishes need, stock is left over or short but never both, and people fed is feeds times count.
+
+To check these rules would notice a fault, I broke the code on purpose (a loosened branch-and-bound bound, an off-by-one shortfall, the wrong side of a tie) and confirmed several properties failed each time. The integration tests also cover edge cases: empty pantry, no recipes, stock of 1,000,000, size and range limits, duplicate names, oversize bodies, refused origins, time-outs for both solving endpoints, the OpenAPI document, 40 concurrent requests, and agreement between endpoints (every optimal plan passes `/check`, and feeding the maximum gives the same recommendation as optimising).
 
 Frontend:
 
