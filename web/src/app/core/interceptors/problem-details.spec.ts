@@ -60,4 +60,25 @@ describe('toApiError', () => {
       'The request was not valid.',
     );
   });
+
+  it('ignores field errors that are not lists of messages', () => {
+    const error = toApiError(
+      new HttpErrorResponse({ status: 400, error: { errors: { solver: 'not a list' } } }),
+    );
+
+    expect(error.fieldErrors).toEqual({});
+    expect(error.message).toBe('The request was not valid.');
+  });
+
+  it('says nothing could be found for a 404', () => {
+    expect(toApiError(new HttpErrorResponse({ status: 404 })).message).toBe(
+      'That could not be found.',
+    );
+  });
+
+  it('falls back to a general message for a 422 with no explanation', () => {
+    expect(toApiError(new HttpErrorResponse({ status: 422, error: {} })).message).toBe(
+      'The problem could not be solved.',
+    );
+  });
 });

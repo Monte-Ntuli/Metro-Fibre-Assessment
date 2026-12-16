@@ -6,8 +6,6 @@ A small meal-planning system that decides what to cook from a limited set of ing
 - They can also build a plan by hand and check straight away whether the ingredients stretch to it.
 - Every optimisation algorithm is written by hand, with no solver or optimisation libraries.
 
-> **Work in progress.** The domain model, data loading, feasibility check, solvers, tie-break rules, explanations, the API and the command-line tool are built, and the Angular app has its structure, and all four screens: Recipes, Pantry, Solve and Plan builder. Anything marked *(planned)* below does not exist yet.
-
 ## The problem
 
 | Recipe | Feeds | Dough | Meat | Lettuce | Tomato | Cheese | Cucumber | Olives |
@@ -114,7 +112,16 @@ Search steps on the reference data, the three exact solvers finding the same fiv
 | Branch and bound | 52 |
 | Dynamic programming | 376 |
 
-Measured speed will be added with the benchmarks.
+Measured with BenchmarkDotNet on an Apple M4 Pro, mean time per solve:
+
+| Solver | Reference problem | 15 recipes | 30 ingredients | Stock of 80 |
+|---|---:|---:|---:|---:|
+| Branch and bound | 9.4 µs | 217 µs | 102 µs | 1.0 ms |
+| Exhaustive | 11.5 µs | 21.8 ms | 11.6 ms | 55.0 ms |
+| Dynamic programming | 14.5 µs | 54.5 ms | 19.0 ms | 18.5 ms |
+| Greedy (either rule, not exact) | 1.5 µs | 2.2 µs | 2.9 µs | 1.4 µs |
+
+Branch and bound is the fastest exact solver on all four, which is why it is the default. [docs/solver-comparison.md](docs/solver-comparison.md) compares the solvers on correctness, complexity and speed, and when to use each. [docs/benchmarks.md](docs/benchmarks.md) has the problem definitions, memory use, the point where each solver stops being practical and how to rerun it all.
 
 ## Solution structure
 
@@ -133,7 +140,8 @@ tests/
 benchmarks/
   RecipeOptimiser.Benchmarks/         Solver benchmarks
 web/                                  Angular app (standalone components, router, Vitest)
-.github/workflows/ci.yml              Builds and tests both halves on every push and pull request
+docs/                                 Solver comparison and benchmark results
+.github/workflows/ci.yml              Builds and tests both halves, separately and end to end
 ```
 
 The domain depends on nothing else. The solvers depend on the domain, and the API and CLI are two interfaces over the same core.
@@ -219,14 +227,37 @@ Backend:
 dotnet test
 ```
 
-The unit tests cover the domain model, solvers and command-line tool. The integration tests run the real API in memory and call every endpoint. The property test project is still empty, so it reports that no tests are available.
+The unit tests cover the domain model, solvers and command-line tool. The integration tests run the real API in memory and call every endpoint. The property tests use FsCheck (test tooling only; the algorithms stay hand-written). Instead of fixed examples they state rules that must hold for every problem and let FsCheck try hundreds of random small problems per rule, shrinking any failure to a minimal one and printing the seed to replay it. The rules include:
+
+- Every solver returns only plans that can be cooked, and feeding what it claims.
+- All exact solvers agree on the maximum and on every optimal plan, and the recommended plan does not depend on which one ran.
+- No solver, heuristic included, beats the optimum.
+- More stock never feeds fewer people, and dropping a recipe never feeds more.
+- The order of the recipes does not change the answer.
+- Every tie-break rule picks an optimal plan that no other optimal plan beats.
+- The plan for a set number of people is as close to the target as any plan can be, is a match exactly when the target is reachable, and takes the lower total when two are equally close.
+- Checking a plan is consistent: used stock is what the dishes need, stock is left over or short but never both, and people fed is feeds times count.
+
+To check these rules would notice a fault, I broke the code on purpose (a loosened branch-and-bound bound, an off-by-one shortfall, the wrong side of a tie) and confirmed several properties failed each time. The integration tests also cover edge cases: empty pantry, no recipes, stock of 1,000,000, size and range limits, duplicate names, oversize bodies, refused origins, time-outs for both solving endpoints, the OpenAPI document, 40 concurrent requests, and agreement between endpoints (every optimal plan passes `/check`, and feeding the maximum gives the same recommendation as optimising).
 
 Frontend:
 
 ```bash
 cd web
 npm test -- --watch=false
+npm run test:coverage   # also prints a coverage table
 ```
+
+The frontend tests cover the API client and error interceptor, the store, every screen and shared component, and journeys across screens with the whole app routed and only the HTTP boundary faked: saving the pantry then solving with it, carrying the best plan into the Plan builder, keeping results when navigating away, and recovering from a failed load. Coverage is about 99% of lines. It is a guide to what is untested, not the goal: to check that the tests would notice a fault, I broke the code on purpose (the pantry never saving, the data reloading on every visit, a stale check kept, negatives allowed) and confirmed tests failed each time.
+
+End to end:
+
+```bash
+cd web
+npm run e2e
+```
+
+These use Playwright to drive a real browser against the real app and the real API, with nothing faked. Playwright starts both, or reuses them if they are already running. Locally they need Google Chrome installed, and take about 10 seconds. They cover solving for the reference answer, switching solver and tie-break, editing and resetting the pantry, feeding a set number of people, checking a hand-built plan, recovering when the API is unreachable, and every screen fitting a phone without scrolling sideways.
 
 ## API overview
 
@@ -272,8 +303,8 @@ A request may hold up to 30 recipes and 30 ingredients, numbers up to 1,000,000 
 - **Hand-written argument parsing.** The command line has few options, so it has no help-generating library, and the options are described in this README and by `--help`.
 - **Limits instead of queuing.** Requests are capped and timed out, but there is no rate limiting, so many large requests at once would still load the server.
 - **The extra-unit analysis is best effort.** If it runs out of time, the plan is still returned, without it, and the binding ingredients are those used up.
-- **Exponential worst case.** Finding the exact optimum gets much slower as recipes and stock grow. The benchmarks will show where each solver stops being practical.
+- **Exponential worst case.** Finding the exact optimum gets much slower as recipes and stock grow. With a 10 s limit, exhaustive search starts timing out around 30 recipes and branch and bound around 50, while dynamic programming hits its state limit from about 20. See [the benchmarks](docs/benchmarks.md).
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` builds and tests the .NET solution and the Angular app on every push and pull request.
+`.github/workflows/ci.yml` builds and tests the .NET solution and the Angular app, and runs the end-to-end tests, on every push and pull request.

@@ -25,4 +25,12 @@ describe('stock quantity rules', () => {
   it('rejects more than the API allows', () => {
     expect(messageFor(MAX_QUANTITY + 1)).toBe('Cannot be more than 1,000,000.');
   });
+
+  it('has a general message for a rule it does not know', () => {
+    expect(stockQuantityMessage({ other: true })).toBe('Not a valid quantity.');
+  });
+
+  it('has no message when there are no errors', () => {
+    expect(stockQuantityMessage(null)).toBeNull();
+  });
 });
