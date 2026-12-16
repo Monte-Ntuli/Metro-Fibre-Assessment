@@ -141,7 +141,7 @@ benchmarks/
   RecipeOptimiser.Benchmarks/         Solver benchmarks
 web/                                  Angular app (standalone components, router, Vitest)
 docs/                                 Solver comparison and benchmark results
-.github/workflows/ci.yml              Builds and tests both halves on every push and pull request
+.github/workflows/ci.yml              Builds and tests both halves, separately and end to end
 ```
 
 The domain depends on nothing else. The solvers depend on the domain, and the API and CLI are two interfaces over the same core.
@@ -250,6 +250,15 @@ npm run test:coverage   # also prints a coverage table
 
 The frontend tests cover the API client and error interceptor, the store, every screen and shared component, and journeys across screens with the whole app routed and only the HTTP boundary faked: saving the pantry then solving with it, carrying the best plan into the Plan builder, keeping results when navigating away, and recovering from a failed load. Coverage is about 99% of lines. It is a guide to what is untested, not the goal: to check that the tests would notice a fault, I broke the code on purpose (the pantry never saving, the data reloading on every visit, a stale check kept, negatives allowed) and confirmed tests failed each time.
 
+End to end:
+
+```bash
+cd web
+npm run e2e
+```
+
+These use Playwright to drive a real browser against the real app and the real API, with nothing faked. Playwright starts both, or reuses them if they are already running. Locally they need Google Chrome installed, and take about 10 seconds. They cover solving for the reference answer, switching solver and tie-break, editing and resetting the pantry, feeding a set number of people, checking a hand-built plan, recovering when the API is unreachable, and every screen fitting a phone without scrolling sideways.
+
 ## API overview
 
 | Method and path | Purpose |
@@ -298,4 +307,4 @@ A request may hold up to 30 recipes and 30 ingredients, numbers up to 1,000,000 
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` builds and tests the .NET solution and the Angular app on every push and pull request.
+`.github/workflows/ci.yml` builds and tests the .NET solution and the Angular app, and runs the end-to-end tests, on every push and pull request.
